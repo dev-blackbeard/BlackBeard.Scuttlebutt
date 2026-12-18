@@ -1,0 +1,184 @@
+// The project document: the whole drawing as plain data. This file is the contract between the
+// editor, the engine and the API. Change it only with care, and bump SCHEMA_VERSION when a stored
+// document would no longer read.
+//
+// Coordinates. The drawing is a side-on view. `x` runs to the right and `y` runs UP, both in grid
+// squares, and y = 0 is the ground line. One square is `doc.gridM` metres. So a part's height
+// above the ground in metres is y * gridM: height on the drawing is real height.
+import { CONFIG } from './config'
+
+export const SCHEMA_VERSION = 1
+
+export type PartType = 'mains' | 'tank' | 'pump' | 'valve' | 'checkValve' | 'stopper' | 'junction' | 'tap' | 'shower' | 'gardenTap' | 'geyser'
+export const PART_TYPES: readonly PartType[] = ['mains', 'tank', 'pump', 'valve', 'checkValve', 'stopper', 'junction', 'tap', 'shower', 'gardenTap', 'geyser']
+
+/** The three kinds of outlet share one set of settings. */
+export type OutletType = 'tap' | 'shower' | 'gardenTap'
+export const OUTLET_TYPES: readonly OutletType[] = ['tap', 'shower', 'gardenTap']
+
+export interface MainsProps {
+  /** Pressure the supply holds at its connection, in kPa. */
+  pressureKPa: number
+  onAtStart: boolean
+}
+export interface TankProps {
+  capacityL: number
+  /** Height of the water when full, in metres. The tank is a plain upright cylinder. */
+  heightM: number
+  /** Level when the test starts, 0 to 100. */
+  startLevelPct: number
+  /** A float valve on the inlet shuts it when the tank is full. Without one, the tank overflows. */
+  floatValve: boolean
+}
+export interface PumpProps {
+  /** Pressure the pump adds with its outlet shut, in kPa. */
+  shutOffKPa: number
+  /** Flow with nothing to push against, in litres per minute. */
+  maxFlowLMin: number
+  onAtStart: boolean
+}
+export interface ValveProps {
+  openAtStart: boolean
+}
+export interface OutletProps {
+  /** Flow when fully open at CONFIG.outletReferenceKPa, in litres per minute. */
+  flowAtRefLMin: number
+  openAtStart: boolean
+}
+export interface GeyserProps {
+  volumeL: number
+  /** The pressure the geyser is rated for, in kPa. Shown beside its inlet pressure. */
+  ratedKPa: number
+}
+export type NoProps = Record<string, never>
+
+export interface PropsByType {
+  mains: MainsProps
+  tank: TankProps
+  pump: PumpProps
+  valve: ValveProps
+  checkValve: NoProps
+  stopper: NoProps
+  junction: NoProps
+  tap: OutletProps
+  shower: OutletProps
+  gardenTap: OutletProps
+  geyser: GeyserProps
+}
+
+export type Rotation = 0 | 1 | 2 | 3
+
+interface PartBase<T extends PartType> {
+  id: string
+  type: T
+  /** Where the part's anchor sits, in grid squares. See parts.ts for each part's anchor. */
+  x: number
+  y: number
+  /** Quarter turns anticlockwise. Tanks do not turn. */
+  rot: Rotation
+  /** Mirrored left to right, before turning. */
+  flip: boolean
+  /** A name the user gave it. Empty means "use the part's ordinary name". */
+  name: string
+  props: PropsByType[T]
+}
+export type Part = { [T in PartType]: PartBase<T> }[PartType]
+export type PartOf<T extends PartType> = Extract<Part, { type: T }>
+
+export type PipeSize = 'thin' | 'thick'
+export const PIPE_SIZES: readonly PipeSize[] = ['thin', 'thick']
+
+/** One connection point on one part. Port ids for each part type are listed in parts.ts. */
+export interface PortRef {
+  partId: string
+  portId: string
+}
+export interface GridPoint {
+  x: number
+  y: number
+}
+export interface Pipe {
+  id: string
+  a: PortRef
+  b: PortRef
+  size: PipeSize
+  /** Corners the pipe passes through between its ends, in order from a to b. */
+  via: GridPoint[]
+  /** A typed length in metres. Null means "use the length as drawn". */
+  lengthM: number | null
+}
+
+export interface PipeSizeSpec {
+  /** The size as it is named in the shop, in mm. */
+  nominalMm: number
+  /** Inside diameter, in mm. */
+  boreMm: number
+}
+
+export interface ProjectDoc {
+  schemaVersion: number
+  /** Metres per grid square. */
+  gridM: number
+  pipeSizes: Record<PipeSize, PipeSizeSpec>
+  parts: Part[]
+  pipes: Pipe[]
+}
+
+export interface ProjectSummary {
+  id: string
+  name: string
+  description: string
+  /** Rises by one on every save. A save must carry the version it was based on. */
+  version: number
+  createdAt: string
+  updatedAt: string
+}
+export interface Project extends ProjectSummary {
+  doc: ProjectDoc
+}
+
+export function blankDoc(): ProjectDoc {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    gridM: CONFIG.drawing.gridM,
+    pipeSizes: { thin: { ...CONFIG.pipeSizes.thin }, thick: { ...CONFIG.pipeSizes.thick } },
+    parts: [],
+    pipes: [],
+  }
+}
+
+export function defaultProps<T extends PartType>(type: T): PropsByType[T] {
+  return { ...CONFIG.partDefaults[type] } as PropsByType[T]
+}
+
+export function newPart<T extends PartType>(type: T, id: string, x: number, y: number, patch: Partial<Omit<PartBase<T>, 'id' | 'type' | 'x' | 'y'>> = {}): PartOf<T> {
+  return { id, type, x, y, rot: 0, flip: false, name: '', props: defaultProps(type), ...patch } as unknown as PartOf<T>
+}
+
+export const isOutlet = (part: Part): part is PartOf<OutletType> => (OUTLET_TYPES as readonly string[]).includes(part.type)
+
+/** The parts a person can switch in the Test tab, and what "true" means for each. */
+export const CONTROLLABLE: Partial<Record<PartType, { on: string; off: string }>> = {
+  mains: { on: 'On', off: 'Off' },
+  pump: { on: 'On', off: 'Off' },
+  valve: { on: 'Open', off: 'Closed' },
+  tap: { on: 'Open', off: 'Closed' },
+  shower: { on: 'Open', off: 'Closed' },
+  gardenTap: { on: 'Open', off: 'Closed' },
+}
+
+/** The position of each switch when a test starts, taken from the settings made in Setup. */
+export function controlAtStart(part: Part): boolean | null {
+  switch (part.type) {
+    case 'mains':
+    case 'pump':
+      return part.props.onAtStart
+    case 'valve':
+    case 'tap':
+    case 'shower':
+    case 'gardenTap':
+      return part.props.openAtStart
+    default:
+      return null
+  }
+}

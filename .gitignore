@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.wrangler/
+.tmp/
+*.log
+
+# Local only. Never commit: secrets for local development, the generated Wrangler file that
+# carries this account's database id, and the private list of words the public check looks for.
+.dev.vars
+.env
+.env.*
+wrangler.remote.jsonc
+.private-terms

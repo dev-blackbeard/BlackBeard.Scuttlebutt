@@ -1,0 +1,3 @@
+#!/bin/sh
+# This repository is public. Nothing is committed until the public check passes.
+exec node scripts/check-public.mjs

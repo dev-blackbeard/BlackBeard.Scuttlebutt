@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "blackbeard-scuttlebutt",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "assets": {
+    // Every request goes through the Worker first, so the site password covers the pages too.
+    // The Worker then serves the single-page app through this binding.
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  // Secrets, set with `wrangler secret put` and never committed:
+  //   SITE_PASSWORD  the shared site password (required on any host but localhost)
+  "d1_databases": [
+    {
+      // The real database id is not kept in this repository. Locally any value works; the deploy
+      // script looks the id up by name and writes it into wrangler.remote.jsonc, which is ignored.
+      "binding": "APP_DB",
+      "database_name": "scuttlebutt-app",
+      "database_id": "local-development",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

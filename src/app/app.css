@@ -1,0 +1,170 @@
+/* The app's theme and the layout every screen shares. Every colour is one of the tokens below.
+   Each feature keeps its own styles in its own file (for example src/app/setup/setup.css) and
+   uses these tokens; it does not add colours of its own without adding a token here. */
+:root {
+  /* Surfaces */
+  --page: #0C1E31;
+  --panel: #0C1E31;
+  --control: #06182B;
+  --control-hover: #293849;
+  /* Text and lines */
+  --text: #FFFFFF;
+  --text-2: rgba(255, 255, 255, 0.8);
+  --text-3: rgba(255, 255, 255, 0.6);
+  --line: rgba(255, 255, 255, 0.25);
+  --hover: rgba(255, 255, 255, 0.14);
+  --on-disabled: rgba(0, 0, 0, 0.4);
+  /* Primary (accent) */
+  --primary: #0077D4;
+  --primary-hover: #0B88E9;
+  --primary-pressed: #0065B4;
+  --primary-disabled: #BAD4E9;
+  /* Danger */
+  --danger: #D13237;
+  --danger-hover: #E54044;
+  --danger-pressed: #B12428;
+  --danger-disabled: #E5C3C4;
+  /* Secondary: a slate blue, lighter than the page and far quieter than Primary, with a light edge. */
+  --secondary: #2A4A6C;
+  --secondary-hover: #35597F;
+  --secondary-pressed: #213C59;
+  --secondary-border: rgba(255, 255, 255, 0.45);
+  --secondary-disabled: #9A9A9A;
+  /* A neutral grey for things that only count or label. */
+  --neutral: #8C8C8C;
+  /* Water. Used only on the drawing: moving water, still water, and a pipe with none. */
+  --water: #35B6F2;
+  --water-still: #1F6E98;
+  --dry: rgba(255, 255, 255, 0.3);
+  --warning: #F2B035;
+  /* Fonts */
+  --font-heading: 'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif;
+  --font-ui: 'Barlow', 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-figures: Consolas, 'Lucida Console', Menlo, 'DejaVu Sans Mono', monospace;
+  /* Shape and spacing */
+  --radius-button: 5px;
+  --radius-panel: 20px;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 16px;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--page); min-width: 1280px; }
+
+.app {
+  height: 100%; display: flex; flex-direction: column; background: var(--page); color: var(--text);
+  font-family: var(--font-ui); font-size: 14px; color-scheme: dark;
+}
+.app button, .app input, .app select, .app textarea { font: inherit; color: inherit; }
+
+/* Buttons. Secondary unless it says otherwise; the main action is .primary, anything that deletes is .danger. */
+.app button {
+  --btn-bg: var(--secondary); --btn-bg-hover: var(--secondary-hover); --btn-bg-pressed: var(--secondary-pressed);
+  --btn-bg-disabled: var(--secondary-disabled); --btn-fg: var(--text); --btn-fg-disabled: var(--on-disabled); --btn-border: var(--secondary-border);
+  background: var(--btn-bg); color: var(--btn-fg); border: 1px solid var(--btn-border); border-radius: var(--radius-button);
+  padding: var(--s1) var(--s3); font-weight: 500; cursor: pointer; line-height: 1.4;
+}
+.app button:hover:not(:disabled) { background: var(--btn-bg-hover); }
+.app button:active:not(:disabled) { background: var(--btn-bg-pressed); }
+.app button:disabled { background: var(--btn-bg-disabled); color: var(--btn-fg-disabled); border-color: transparent; cursor: default; }
+.app button.primary { --btn-border: transparent; --btn-bg: var(--primary); --btn-bg-hover: var(--primary-hover); --btn-bg-pressed: var(--primary-pressed); --btn-bg-disabled: var(--primary-disabled); font-weight: 600; }
+.app button.danger { --btn-border: transparent; --btn-bg: var(--danger); --btn-bg-hover: var(--danger-hover); --btn-bg-pressed: var(--danger-pressed); --btn-bg-disabled: var(--danger-disabled); }
+.app button.small { padding: 2px var(--s2); font-size: 12px; }
+/* Things that are clickable but are not buttons in form: links, rows, bare icons. They carry no fill. */
+.app button.link, .app button.icon, .app .app-name, .app .project-nav-row {
+  --btn-bg: transparent; --btn-bg-hover: var(--hover); --btn-bg-pressed: var(--hover); --btn-bg-disabled: transparent; --btn-fg: var(--text); --btn-fg-disabled: var(--text-3); --btn-border: transparent;
+  font-weight: inherit;
+}
+.app button.link { border: none; padding: var(--s1) 2px; text-decoration: underline; }
+.app button.icon { padding: 2px var(--s2); line-height: 1; }
+/* Switched on: a white outline, never Primary blue. */
+.app button.toggled { --btn-bg: var(--secondary-pressed); --btn-bg-hover: var(--secondary-pressed); box-shadow: 0 0 0 2px var(--text); }
+.app :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+.app input[type='text'], .app input[type='password'], .app input[type='number'], .app input:not([type]), .app textarea, .app select {
+  background: var(--control); border: 1px solid var(--line); border-radius: var(--radius-button); padding: var(--s1) var(--s2); width: 100%;
+}
+.app input::placeholder, .app textarea::placeholder { color: var(--text-3); }
+.app textarea { resize: vertical; min-height: 70px; }
+.app input[type='checkbox'] {
+  appearance: none; -webkit-appearance: none; flex: none; width: 16px; height: 16px; margin: 0; vertical-align: middle; cursor: pointer;
+  background: var(--control) center / 12px 12px no-repeat; border: 1.5px solid var(--text-3); border-radius: 3px;
+}
+.app input[type='checkbox']:checked {
+  border-color: var(--text);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.400l2.600 2.600L10 3.400' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.app h1, .app h2, .app h3 { font-family: var(--font-heading); font-weight: 600; }
+.app h1 { font-size: 26px; margin: 0 0 var(--s3); letter-spacing: 0.01em; }
+.app h2 { font-size: 20px; margin: 0 0 var(--s2); letter-spacing: 0.01em; }
+.app h3 { font-size: 14px; margin: 0 0 var(--s2); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); }
+.muted { color: var(--text-3); }
+.spacer { flex: 1; }
+.nowrap { white-space: nowrap; }
+
+.app-header {
+  display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); background: var(--panel);
+  border-bottom: 1px solid var(--line); flex: none;
+}
+.app-header form { margin: 0; }
+.app .app-name { border: none; font-family: var(--font-heading); font-weight: 700; font-size: 22px; letter-spacing: 0.03em; padding: 0 var(--s1); }
+.app-main { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.page { padding: 24px; max-width: 1100px; width: 100%; }
+.page-narrow { max-width: 620px; }
+.page-fill { max-width: none; flex: 1; }
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s3); }
+.title-row h1 { margin: 0; }
+
+.field { display: flex; flex-direction: column; gap: var(--s1); }
+.field > span { font-size: 12px; color: var(--text-2); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-panel); padding: 24px; }
+.form { display: flex; flex-direction: column; gap: var(--s3); }
+.form-actions { display: flex; justify-content: flex-end; gap: var(--s2); }
+.error-box { border: 1px solid var(--line); border-left: 4px solid var(--danger); background: var(--control); padding: var(--s2) var(--s3); border-radius: var(--radius-button); margin: var(--s2) 0; }
+.empty-state { padding: 24px; border: 1px dashed var(--line); border-radius: var(--radius-panel); background: var(--panel); }
+.count-badge { display: inline-block; min-width: 20px; padding: 1px var(--s2); border-radius: 10px; background: var(--neutral); color: var(--text); font-size: 12px; font-weight: 700; text-align: center; }
+
+/* modal */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 2000; }
+.modal { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-panel); padding: 24px; width: 420px; max-width: 92vw; max-height: 88vh; overflow: auto; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6); color: var(--text); }
+.modal-wide { width: 640px; }
+.app .modal h2 { margin: 0 0 var(--s3); }
+.modal-actions { display: flex; justify-content: flex-end; gap: var(--s2); margin-top: var(--s3); }
+
+/* tables */
+.table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-panel); overflow: hidden; }
+.table th { text-align: left; font-family: var(--font-heading); font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); font-weight: 600; padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line); background: var(--control); }
+.table td { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line); vertical-align: middle; }
+.table tr:last-child td { border-bottom: none; }
+.table .num { text-align: right; }
+.project-table tbody tr { cursor: pointer; }
+.project-table tbody tr:hover { background: var(--hover); }
+
+/* project screen */
+.project { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.project-header { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); flex: none; }
+.app .project-header h1 { margin: 0; font-size: 24px; }
+/* The project tabs: a panel down the left edge. Collapsing it hides the names; the icons stay put. */
+.project-body { flex: 1; min-height: 0; display: flex; border-top: 1px solid var(--line); }
+.project-nav { flex: none; width: 184px; display: flex; flex-direction: column; gap: 2px; padding: var(--s1); background: var(--panel); border-right: 1px solid var(--line); transition: width 0.12s ease; }
+.project-nav.collapsed { width: 46px; }
+.app .project-nav-row { position: relative; display: flex; align-items: center; gap: var(--s2); width: 100%; height: 36px; padding: 0 0 0 var(--s2); border: 1px solid transparent; text-align: left; white-space: nowrap; color: var(--text-2); }
+/* The selected tab: the white hover fill and a white bar. */
+.app .project-nav-row.active { --btn-bg: var(--hover); color: var(--text); font-weight: 600; box-shadow: inset 3px 0 0 var(--text); }
+.project-nav-icon { flex: none; }
+.project-nav-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.project-nav-mark { flex: none; display: inline-flex; align-items: center; margin-right: var(--s2); }
+.app .project-nav-toggle { margin-bottom: var(--s1); color: var(--text-3); }
+.app .project-nav-toggle:hover { color: var(--text); }
+.project-nav.collapsed .project-nav-name { display: none; }
+/* Collapsed, a tab's flag or count sits on the corner of its icon. */
+.project-nav.collapsed .project-nav-mark { position: absolute; top: -3px; right: -3px; margin: 0; transform: scale(0.82); transform-origin: top right; background: var(--panel); border-radius: 8px; }
+/* Collapsed, the name is a tooltip beside the icon, on hover and on keyboard focus. */
+.project-nav.collapsed .project-nav-row:hover::after, .project-nav.collapsed .project-nav-row:focus-visible::after {
+  content: attr(data-tip); position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); z-index: 2000;
+  background: var(--text); color: var(--page); font-size: 12px; font-weight: 600; padding: var(--s1) var(--s2); border-radius: var(--radius-button); white-space: nowrap; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.tab-panel { flex: 1; min-width: 0; min-height: 0; background: var(--panel); display: flex; flex-direction: column; overflow: auto; }
+.tab-body { padding: var(--s3) 24px; max-width: 1000px; }

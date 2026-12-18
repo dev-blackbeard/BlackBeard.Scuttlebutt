@@ -1,0 +1,39 @@
+# Decisions
+
+Newest last. Each entry says what was decided and why.
+
+## 1. One shared site password, no user accounts
+
+Everyone with the password sees the same list of projects. Version 1 is a tool for one household or one small team; accounts would add screens and no plumbing.
+
+## 2. The drawing is a side-on view, and height on the screen is real height
+
+Gravity matters: a tank on a stand, a tap upstairs, a second tank lower down. Making the up direction of the drawing the real up direction means none of that has to be typed. The cost is that the drawing cannot also be a floor plan. Horizontal distances are as drawn unless a length is typed on the pipe.
+
+## 3. A real pressure and flow solver from the start
+
+Version 1 only needs to show where water goes. A simpler "does water reach it" model would do that, but checks on geyser and shower pressure are the next thing wanted, and they cannot be added to a model with no pressures in it. So the engine solves pressures and flows properly now, and version 1 shows them without judging them.
+
+## 4. The simulation is a live system, not a batch run
+
+The state of the system is small: the litres in each tank and the position of each switch. The engine solves the network for that state, moves time on, and repeats. A person flips a switch whenever they like. Because the state is small, a snapshot every few simulated seconds is cheap, and that is what the scrubber reads.
+
+## 5. Changes save by themselves
+
+There is no Save button. Each finished action is one Undo step and starts a save a moment later. A save carries the version it was based on, so a second open tab is told it is out of date and never overwrites silently.
+
+## 6. Nothing that belongs to one machine or one account is in this repository
+
+The repository is public. Secrets are Worker secrets. The Cloudflare account, token and database id come from the environment and from a generated file that git ignores (`scripts/deploy.mjs`). The live address is not written down here. A check runs before every commit and every push and refuses anything that looks like a secret, an account identifier, a live address, an email address or a private word (`scripts/check-public.mjs`).
+
+## 7. The gate slows and then refuses guessing
+
+The gate's code is public and the site's address can be guessed, so the password is all that stands in front of the site. A wrong guess is answered slowly, and after ten wrong guesses in fifteen minutes from one address the gate refuses more until the window passes. Addresses are kept only as salted hashes. If the counter itself fails, the gate still checks the password: the counter must never be what locks the owner out.
+
+## 8. Any number of pipes may end on any connection point
+
+Two pipes on one point are joined there. The engine treats every connection point as a node, so it needs no special case for junctions, and the editor is free to keep drawings tidy in whatever way it likes.
+
+## 9. A tank fills from the top and feeds from the bottom
+
+The inlet discharges into open air above the water, so nothing can siphon back through it and the float valve can shut it. The outlet sees the weight of the water above it and lets water pass either way: that is how a lower tank fills from a higher one, and how a tank with no check valve on its outlet gets filled backwards by the mains.
