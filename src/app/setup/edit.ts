@@ -428,6 +428,19 @@ export function dropPart(doc: ProjectDoc, type: PartType, raw: GridPoint, rand?:
   return { ...addPart(doc, type, raw, rand), inline: false }
 }
 
+/** What dropping a part at `raw` would do, without doing it: the part as it would sit, and the pipe it joins. */
+export function previewDrop(doc: ProjectDoc, type: PartType, raw: GridPoint): { part: Part; pipeId: string | null; error: string | null } {
+  try {
+    const out = dropPart(doc, type, raw, () => 0.5)
+    const part = out.doc.parts.find((p) => p.id === out.id)!
+    return { part, pipeId: out.inline ? (inlineSpot(doc, type, raw)?.pipeId ?? null) : null, error: null }
+  } catch (e) {
+    if (!(e instanceof EditError)) throw e
+    const p = snap(raw)
+    return { part: newPart(type, 'ghost', p.x, p.y), pipeId: null, error: e.message }
+  }
+}
+
 // ------------------------------------------------------------------------------------- settings
 
 export function setPartName(doc: ProjectDoc, id: string, name: string): ProjectDoc {
@@ -438,6 +451,11 @@ export function setPartName(doc: ProjectDoc, id: string, name: string): ProjectD
 
 export function setPartProps<T extends PartType>(doc: ProjectDoc, id: string, patch: Partial<PropsByType[T]>): ProjectDoc {
   const part = find(doc, id)
+  for (const [key, value] of Object.entries(patch)) {
+    if (typeof value !== 'number') continue
+    const [lo, hi] = key === 'startLevelPct' ? [0, 100] : [1e-6, 1e7]
+    if (!Number.isFinite(value) || value < lo || value > hi) throw new EditError(key === 'startLevelPct' ? 'A level must be from 0 to 100 percent.' : 'That setting must be a number more than 0.')
+  }
   const next = { ...part, props: { ...part.props, ...patch } } as Part
   // A tank's size sets where its connection points are, so its pipes follow.
   return rerouteMoved(doc, replacePart(doc, next))

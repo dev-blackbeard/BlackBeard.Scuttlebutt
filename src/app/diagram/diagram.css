@@ -1,0 +1,74 @@
+/* The drawing. Colours are the tokens at the top of app.css. The water tokens are used for water
+   and the warning token for warnings, and nothing else. */
+.dg { position: relative; width: 100%; height: 100%; min-height: 0; overflow: hidden; background: var(--page); }
+.dg-svg { display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: default; }
+.dg-svg.dg-panning { cursor: grabbing; }
+.dg-background { fill: transparent; cursor: grab; }
+.dg-svg.dg-panning .dg-background { cursor: grabbing; }
+
+/* ground and grid */
+.dg-ground { fill: var(--control); }
+.dg-ground-line { fill: none; stroke: var(--text-3); stroke-width: 2; }
+.dg-ground-label { fill: var(--text-3); font-family: var(--font-ui); pointer-events: none; }
+.dg-grid-minor { stroke: var(--line); stroke-width: 1; opacity: 0.12; fill: none; vector-effect: non-scaling-stroke; pointer-events: none; }
+.dg-grid-major { stroke: var(--line); stroke-width: 1; opacity: 0.26; fill: none; vector-effect: non-scaling-stroke; pointer-events: none; }
+
+/* picking: invisible shapes that catch the pointer */
+.dg-pick { pointer-events: all; }
+.dg-pick-part, .dg-pick-port { fill: transparent; stroke: none; }
+.dg-pick-pipe { fill: none; stroke: transparent; pointer-events: stroke; }
+.dg-pick-port:hover { fill: var(--hover); stroke: var(--text); stroke-width: 0.05; }
+.dg-clickable { cursor: pointer; }
+
+/* parts */
+.dg-symbol { fill: none; stroke: var(--text); stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.dg-symbol .dg-fill { fill: var(--control); }
+.dg-symbol .dg-solid { fill: var(--text); }
+.dg-symbol .dg-on { fill: var(--secondary); }
+.dg-symbol .dg-thin { stroke-width: 0.05; }
+.dg-symbol .dg-body { stroke-width: 0.1; }
+.dg-symbol .dg-cap { stroke-width: 0.16; }
+.dg-symbol .dg-faint { stroke: var(--text-3); stroke-width: 0.05; }
+.dg-symbol .dg-ground-mark { stroke: var(--text-3); stroke-width: 0.05; stroke-dasharray: 0.12 0.12; }
+.dg-symbol .dg-float { fill: var(--control); stroke-width: 0.05; }
+.dg-symbol .dg-dim { opacity: 0.5; }
+.dg-symbol .dg-bar { stroke: var(--warning); stroke-width: 0.1; }
+.dg-symbol .dg-tank-water { fill: var(--water-still); stroke: none; opacity: 0.85; }
+.dg-symbol .dg-surface { stroke: var(--water); stroke-width: 0.06; }
+.dg-symbol .dg-water-mark, .dg-symbol .dg-drops path { stroke: var(--water); stroke-width: 0.07; }
+.dg-symbol .dg-arrow { stroke: var(--text-2); stroke-width: 0.06; }
+.dg-symbol .dg-arrow-passing { stroke: var(--water); stroke-width: 0.09; }
+.dg-symbol .dg-arrow-holding { stroke: var(--text-3); stroke-dasharray: 0.12 0.1; }
+
+/* pipes */
+.dg-pipe { fill: none; stroke: var(--text-2); stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
+.dg-pipe-flowing .dg-pipe { stroke: var(--water); }
+.dg-pipe-still .dg-pipe { stroke: var(--water-still); }
+.dg-pipe-dry .dg-pipe { stroke: var(--dry); }
+.dg-flow { fill: none; stroke: var(--page); stroke-linecap: butt; stroke-dasharray: 0.3 0.7; opacity: 0.75; pointer-events: none; animation: dg-flow linear infinite; }
+.dg-flow-back { animation-direction: reverse; }
+@keyframes dg-flow { to { stroke-dashoffset: -1; } }
+@media (prefers-reduced-motion: reduce) { .dg-flow { animation-play-state: paused; } }
+
+/* highlights */
+.dg-hl { fill: none; stroke-width: 0.07; stroke-dasharray: 0.35 0.2; pointer-events: none; }
+.dg-hl-pipe { fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0.45; pointer-events: none; }
+.dg-hl-selected { stroke: var(--text); }
+.dg-hl-warning { stroke: var(--warning); }
+.dg-hl-focus { stroke: var(--text); }
+
+/* connection points */
+.dg-port { fill: var(--text); stroke: var(--page); stroke-width: 0.04; pointer-events: none; }
+.dg-port-loose { fill: var(--page); stroke: var(--warning); stroke-width: 0.07; }
+.dg-loose-ring { fill: none; stroke: var(--warning); stroke-width: 0.05; opacity: 0.6; pointer-events: none; }
+
+/* text: the same size on the screen at any zoom, with a halo so a pipe behind it never spoils it */
+.dg-name, .dg-length, .dg-readout { font-family: var(--font-ui); fill: var(--text-2); paint-order: stroke; stroke: var(--page); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+.dg-length { fill: var(--text-3); }
+.dg-length-typed { fill: var(--text); font-weight: 700; }
+.dg-readout { fill: var(--text); font-family: var(--font-figures); font-size: 11px; }
+.dg-readout-warning { fill: var(--warning); }
+
+/* the buttons in the corner and the hint over an empty drawing */
+.dg-tools { position: absolute; right: var(--s2); bottom: var(--s2); display: flex; gap: var(--s1); }
+.dg-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--text-3); pointer-events: none; padding: var(--s3); }

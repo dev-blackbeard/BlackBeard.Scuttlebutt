@@ -38,7 +38,7 @@ export const CONFIG = {
     /** Each wheel notch multiplies the zoom by this much. */
     zoomPerNotch: 1.18,
     /** Empty space left around the drawing by "fit", in grid squares. */
-    fitMarginSquares: 3,
+    fitMarginSquares: 4,
     /** Line widths, in grid squares. A thick pipe must look clearly thicker than a thin one. */
     pipeWidthSquares: { thin: 0.14, thick: 0.32 },
     partStrokeSquares: 0.075,

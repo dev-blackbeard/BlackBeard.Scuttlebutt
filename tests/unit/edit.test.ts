@@ -333,6 +333,12 @@ describe('settings', () => {
     }
     expect(setPartProps<'pump'>(doc, 'pump', { onAtStart: true }).parts.find((p) => p.id === 'pump')!.props).toMatchObject({ onAtStart: true, shutOffKPa: 450 })
   })
+  it('refuses nonsense settings', () => {
+    const doc = sampleDoc()
+    for (const bad of [0, -2, NaN, Infinity]) expect(() => setPartProps<'pump'>(doc, 'pump', { shutOffKPa: bad })).toThrow(EditError)
+    expect(() => setPartProps<'tank'>(doc, 'tank', { startLevelPct: 120 })).toThrow(EditError)
+    expect(ok(setPartProps<'tank'>(doc, 'tank', { startLevelPct: 0 })).parts.find((p) => p.id === 'tank')).toBeTruthy()
+  })
   it('sets a pipe size and a typed length, and clears it again', () => {
     const doc = pipeDoc()
     const id = doc.pipes[0].id
