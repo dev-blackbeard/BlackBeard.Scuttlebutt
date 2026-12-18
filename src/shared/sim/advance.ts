@@ -33,7 +33,8 @@ interface Rates {
   overflow: number
 }
 
-const FULL_FRAC = 1e-12
+/** A tank this close to its capacity is full: what comes in beyond what goes out spills over. */
+export const FULL_FRAC = 1e-12
 
 function rates(net: Network, state: SimState, volumes: Float64Array): Rates {
   const tankVolumeL: Record<string, number> = {}

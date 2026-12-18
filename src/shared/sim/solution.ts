@@ -5,6 +5,7 @@ import type { Part, ProjectDoc } from '../model'
 import { partLabel } from '../parts'
 import type { Finding, PartReading, PipeReading, PortPressures, SimState, Solution } from './types'
 import { compiled, kPaOfHead, type Network } from './network'
+import { FULL_FRAC } from './advance'
 import { controlValue, OPEN_ABOVE_M, solveHydraulics, type Hydraulics } from './hydraulics'
 import { durationWords, flowWords, listWords } from './words'
 
@@ -12,8 +13,8 @@ const STILL = CONFIG.sim.stillBelowLMin
 /** Flows this small are rounding left over from the solver, in L/min. */
 const NOISE_LMIN = 1e-6
 const toLMin = (m3s: number) => (Math.abs(m3s * 60000) < NOISE_LMIN ? 0 : m3s * 60000)
-/** A tank this close to its capacity is full. */
-const FULL_FRAC = 1e-6
+/** A tank this close to its capacity is called full in the findings. */
+const SHOWN_FULL_FRAC = 1e-6
 /** Below this gauge pressure a point sits above the water that feeds it, in kPa. */
 const ABOVE_WATER_KPA = -0.01
 
@@ -234,7 +235,7 @@ function findings(doc: ProjectDoc, net: Network, h: Hydraulics, s: Solution, pre
       add('tank-filling', 'note', `${name} is filling at ${flowWords(r.netFlowLMin)} and will be full in ${durationWords(r.secondsToFull)}.`, [part.id])
     } else if (r.secondsToEmpty !== null) {
       add('tank-draining', 'note', `${name} is emptying at ${flowWords(-r.netFlowLMin)} and will be empty in ${durationWords(r.secondsToEmpty)}.`, [part.id])
-    } else if (r.levelPct >= 100 * (1 - FULL_FRAC) || r.floatShut) {
+    } else if (r.levelPct >= 100 * (1 - SHOWN_FULL_FRAC) || r.floatShut) {
       add('tank-full', 'note', r.floatShut ? `${name} is full and its float valve has shut.` : `${name} is full.`, [part.id])
     } else if (r.volumeL <= 0) {
       add('tank-empty', 'warning', `${name} is empty.`, [part.id])
@@ -251,12 +252,14 @@ function findings(doc: ProjectDoc, net: Network, h: Hydraulics, s: Solution, pre
   if (dry.length) {
     const cutOff = doc.parts.filter((part) => {
       const ends = net.nodes.map((n, i) => (n.partId === part.id ? i : -1)).filter((i) => i >= 0)
-      return part.type !== 'junction' && ends.length > 0 && ends.every((i) => pressure[i] === null)
+      return part.type !== 'junction' && part.type !== 'mains' && ends.length > 0 && ends.every((i) => pressure[i] === null)
     })
     const names = cutOff.map(label)
     const text = names.length
       ? `Nothing is supplying ${names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more parts` : listWords(names)}.`
-      : `${dry.length === 1 ? 'One pipe has' : `${dry.length} pipes have`} no water reaching them.`
+      : dry.length === 1
+        ? 'One pipe has no water reaching it.'
+        : `${dry.length} pipes have no water reaching them.`
     add('no-supply', 'note', text, cutOff.map((p) => p.id), dry)
   }
   return out
