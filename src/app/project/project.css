@@ -1,0 +1,18 @@
+/* The project screen: the name, the save status and the messages around the tabs. */
+.project-name { margin: 0; }
+.app .project-header h1.project-name { font-size: 24px; }
+.app .project-name-button { font: inherit; letter-spacing: inherit; text-decoration: none; padding: 0 var(--s1); border: 1px solid transparent; }
+.app .project-name-button:hover { text-decoration: underline; }
+.app .project-name-input { width: 320px; font-family: var(--font-heading); font-size: 22px; font-weight: 600; }
+
+.save-status { font-size: 13px; color: var(--text-3); }
+.save-status.save-failed, .save-status.save-conflict { color: var(--warning); }
+
+.conflict-box {
+  display: flex; align-items: center; gap: var(--s3); margin: 0 var(--s3) var(--s2); padding: var(--s2) var(--s3);
+  border: 1px solid var(--line); border-left: 4px solid var(--warning); background: var(--control); border-radius: var(--radius-button);
+}
+
+.project-message { padding: 24px; max-width: 520px; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); }
+.project-message h2 { margin: 0; }
+.project-message p { margin: 0; }

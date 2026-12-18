@@ -1,0 +1,11 @@
+/* The projects list. */
+.title-actions { display: flex; gap: var(--s2); }
+.project-cell-name a { color: var(--text); font-weight: 600; text-decoration: none; }
+.project-cell-name a:hover { text-decoration: underline; }
+.project-cell-description { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-actions { text-align: right; }
+.row-actions button + button { margin-left: var(--s1); }
+.projects-page .empty-state p { margin: 0 0 var(--s2); }
+.choice { border: 1px solid var(--line); border-radius: var(--radius-button); display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--s3); margin: 0; }
+.choice legend { font-size: 12px; color: var(--text-2); padding: 0 var(--s1); }
+.choice label { display: flex; align-items: center; gap: var(--s2); cursor: pointer; }
