@@ -138,6 +138,17 @@ export function flip(run: Run, partId: string, value?: boolean): boolean {
   return true
 }
 
+/** Flush a toilet. Does nothing while its cistern is still refilling. */
+export function flush(run: Run, partId: string): boolean {
+  if (run.viewS !== null) return false
+  const part = run.doc.parts.find((p) => p.id === partId)
+  if (!part || part.type !== 'toilet') return false
+  const flushed = engine.flushToilet(run.doc, run.state, partId)
+  if (flushed === run.state) return false
+  commit(run, flushed, `${partLabel(part)} flushed`, partId)
+  return true
+}
+
 /** Set a tank to empty, half or full. */
 export function setTank(run: Run, partId: string, level: TankShortcut): boolean {
   if (run.viewS !== null) return false

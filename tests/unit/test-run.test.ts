@@ -1,6 +1,7 @@
 // The live run behind the Test tab: time, switches, the timeline, the scrubber.
 import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../../src/shared/config'
+import { newPart } from '../../src/shared/model'
 import { autoSampleDoc, sampleDoc } from '../../src/shared/sample'
 import * as R from '../../src/app/test/run'
 import { buildView, sortFindings } from '../../src/app/test/view'
@@ -272,5 +273,60 @@ describe('the pump with a controller in the run', () => {
     const run = R.startRun(off)
     expect(run.state.controllers.pump.running).toBe(true)
     expect(run.timeline.events.map((e) => e.label)).toEqual(['Pump started by itself'])
+  })
+})
+
+describe('a toilet in the run', () => {
+  const toiletDoc = () => {
+    const base = autoSampleDoc()
+    const wc = newPart('toilet', 'wc', 82, 5, { name: 'Toilet' })
+    return {
+      ...base,
+      parts: [...base.parts, wc],
+      pipes: [...base.pipes, { id: 'p-wc', a: { partId: 'tap-kitchen', portId: 'in' }, b: { partId: 'wc', portId: 'in' }, size: 'thin' as const, via: [], lengthM: null }],
+    }
+  }
+
+  it('flushes with a click, marks it, fills, and shows litres to go while it does', () => {
+    const run = R.startRun(toiletDoc())
+    expect(run.state.cisternToGoL.wc ?? 0).toBe(0)
+    expect(buildView(run.doc, R.shownSolution(run), run.state, false, null).clickable).toContain('wc')
+    expect(R.flush(run, 'wc')).toBe(true)
+    expect(run.timeline.events.map((e) => e.label)).toContain('Toilet flushed')
+    expect(run.state.cisternToGoL.wc).toBe(CONFIG.partDefaults.toilet.cisternL)
+    R.tick(run, 1000)
+    const view = buildView(run.doc, R.shownSolution(run), run.state, false, null)
+    expect(view.readouts.wc.lines[0]).toMatch(/^filling, \d+(\.\d)? L to go$/)
+    expect(view.partStates.wc).toEqual({ filling: true })
+    // A second click while it refills does nothing, and adds no mark.
+    const marks = run.timeline.events.length
+    expect(R.flush(run, 'wc')).toBe(false)
+    expect(run.timeline.events).toHaveLength(marks)
+    // Later it is full and shut, and nothing more is marked.
+    R.setSpeed(run, 600)
+    R.tick(run, 1000)
+    R.tick(run, 1000)
+    expect(run.state.cisternToGoL.wc).toBe(0)
+    expect(run.timeline.events.map((e) => e.label).filter((l) => l.includes('Toilet'))).toEqual(['Toilet flushed'])
+    expect(buildView(run.doc, R.shownSolution(run), run.state, false, null).partStates.wc).toEqual({ filling: false })
+  })
+
+  it('does not flush while looking at the past, or a part that is not a toilet', () => {
+    const run = R.startRun(toiletDoc())
+    R.tick(run, 1000)
+    R.scrubTo(run, 0)
+    expect(R.flush(run, 'wc')).toBe(false)
+    R.backToNow(run)
+    expect(R.flush(run, 'mains')).toBe(false)
+  })
+
+  it('leaves a house outline with no readout and not clickable', () => {
+    const base = toiletDoc()
+    const doc = { ...base, parts: [newPart('house', 'house-1', 40, 0), ...base.parts] }
+    const run = R.startRun(doc)
+    const view = buildView(doc, R.shownSolution(run), run.state, false, null)
+    expect(view.clickable).not.toContain('house-1')
+    expect(view.readouts['house-1']).toBeUndefined()
+    expect(view.partStates['house-1']).toBeUndefined()
   })
 })

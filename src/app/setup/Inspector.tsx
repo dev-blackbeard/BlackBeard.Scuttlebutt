@@ -110,7 +110,7 @@ function PartSettings({ doc, part, onChange }: { doc: ProjectDoc; part: Part; on
         ),
       )}
       <p className="muted setup-help" data-control-id="setup.part.height">
-        {part.type === 'tank' ? 'Its base is' : 'It sits'} {Number((heightM).toPrecision(3))} m {heightM < 0 ? 'below' : 'above'} the ground line.
+        {part.type === 'tank' ? 'Its base is' : part.type === 'house' ? 'Its floor is' : 'It sits'} {Number((heightM).toPrecision(3))} m {heightM < 0 ? 'below' : 'above'} the ground line.
       </p>
     </div>
   )

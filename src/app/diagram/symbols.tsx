@@ -4,7 +4,7 @@
 import type { ReactNode } from 'react'
 import { CONFIG } from '../../shared/config'
 import { type Part, type PartOf, type PartType } from '../../shared/model'
-import { PART_KINDS, tankSquares } from '../../shared/parts'
+import { PART_KINDS, houseSquares, tankSquares } from '../../shared/parts'
 
 /** How a part looks right now. Setup leaves most of it out; the Test tab fills it from the engine. */
 export interface PartVisual {
@@ -18,6 +18,8 @@ export interface PartVisual {
   passing?: boolean
   /** Pump with controller: running, standing by, in failure (stopped for lack of water), or switched off. */
   controller?: 'running' | 'standby' | 'failed' | 'off'
+  /** Toilet: the cistern is refilling after a flush. */
+  filling?: boolean
 }
 
 const arrowHead = (x: number, y: number, dx: number): string => `M${x - dx * 0.22},${y + 0.16} L${x},${y} L${x - dx * 0.22},${y - 0.16}`
@@ -39,15 +41,17 @@ function TankSymbol({ part, gridM, visual }: { part: PartOf<'tank'>; gridM: numb
   const { halfWidth: w, height: h } = tankSquares(part, gridM)
   const level = visual.levelPct === undefined ? part.props.startLevelPct : visual.levelPct
   const fillH = (Math.max(0, Math.min(100, level)) / 100) * h
+  // +1 when the inlet is at the left; -1 when it is at the right.
+  const sx = part.props.inletRight === true ? -1 : 1
   return (
     <g>
       {fillH > 0 && <rect x={-w} y={0} width={2 * w} height={fillH} className="dg-tank-water" />}
       {fillH > 0 && fillH < h && <path d={`M${-w},${fillH} H${w}`} className="dg-surface" />}
       <path d={`M${-w},${h} V0 H${w} V${h}`} className="dg-body" />
-      {/* the lid, with the inlet through it at the top left corner and a float on the inlet */}
+      {/* the lid, with the inlet through it at the top corner (left, or right when the inlet is on the right) and a float on the inlet */}
       <path d={`M${-w - 0.2},${h} H${w + 0.2}`} className="dg-body" />
-      {part.props.floatValve && <path d={`M${-w + 0.5},${h} V${h - 0.5} M${-w + 0.5},${h - 0.5} h0.45`} className="dg-thin" />}
-      {part.props.floatValve && <circle cx={-w + 1.2} cy={h - 0.5} r={0.22} className="dg-float" />}
+      {part.props.floatValve && <path d={`M${sx * (-w + 0.5)},${h} V${h - 0.5} M${sx * (-w + 0.5)},${h - 0.5} h${sx * 0.45}`} className="dg-thin" />}
+      {part.props.floatValve && <circle cx={sx * (-w + 1.2)} cy={h - 0.5} r={0.22} className="dg-float" />}
       {/* the outlet at the bottom right corner */}
       <path d={`M${w},0 H${w + 0.01}`} />
     </g>
@@ -180,6 +184,35 @@ function ShowerSymbol({ visual }: { visual: PartVisual }) {
   )
 }
 
+/** A cistern on the wall and a pan below it, as simple lines. The cistern shows its water. */
+function ToiletSymbol({ visual }: { visual: PartVisual }) {
+  const filling = visual.filling === true
+  const waterH = filling ? 0.3 : 0.62
+  return (
+    <g>
+      <path d="M-1,0 H0.2" />
+      <rect x={0.2} y={0} width={0.8} height={0.82} rx={0.08} className="dg-fill" />
+      <rect x={0.2} y={0} width={0.8} height={waterH} className="dg-tank-water" />
+      {filling && <Drops x={0.6} y={0.82} n={2} />}
+      <path d="M0.6,0 V-0.28" />
+      <path d="M-0.6,-0.32 H0.85" />
+      <path d="M-0.5,-0.32 Q-0.5,-0.95 0.1,-0.95 H0.6 V-0.32" className="dg-fill" />
+    </g>
+  )
+}
+
+/** A house: walls and a pitched roof in a quiet line. Anchor at the bottom left corner. Its name is
+ *  written by the text layer, so that it is the same size on the screen at any zoom. */
+function HouseSymbol({ part, gridM }: { part: PartOf<'house'>; gridM: number }) {
+  const { widthSq: w, heightSq: h, roofSq: r } = houseSquares(part, gridM)
+  return (
+    <g className="dg-house">
+      <path d={`M0,0 V${h} L${w / 2},${h + r} L${w},${h} V0 Z`} />
+      <path d={`M-0.3,${h} H${w + 0.3}`} className="dg-house-eave" />
+    </g>
+  )
+}
+
 function GeyserSymbol() {
   return (
     <g>
@@ -215,6 +248,10 @@ export function PartSymbol({ part, gridM, visual = {} }: { part: Part; gridM: nu
       return <GardenTapSymbol visual={visual} />
     case 'shower':
       return <ShowerSymbol visual={visual} />
+    case 'toilet':
+      return <ToiletSymbol visual={visual} />
+    case 'house':
+      return <HouseSymbol part={part} gridM={gridM} />
     case 'geyser':
       return <GeyserSymbol />
   }
@@ -247,5 +284,7 @@ export const ICON_BOX: Record<PartType, [number, number, number, number]> = {
   tap: [-1.1, -0.9, 2.2, 1.9],
   shower: [-1.1, -1.3, 2.2, 1.9],
   gardenTap: [-1.1, -1.1, 2.4, 2.1],
+  toilet: [-1.1, -1.1, 2.2, 2.2],
+  house: [-0.2, -0.2, 4.4, 3.4],
   geyser: [-2.1, -1.0, 4.2, 2.0],
 }

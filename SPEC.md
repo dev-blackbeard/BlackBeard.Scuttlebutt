@@ -25,7 +25,7 @@ Pass or fail checks on geyser and shower pressure come later (section 9). The pr
 
 ### 2.1 Setup tab
 
-- Left: the parts panel. Mains, Tank, Pump, Pump with controller, Valve, Check valve, Stopper, Tap, Shower, Garden tap, Geyser. Above it, a two-way pipe size switch: thin or thick.
+- Left: the parts panel. Mains, Tank, Pump, Pump with controller, Valve, Check valve, Stopper, Tap, Shower, Garden tap, Toilet, Geyser, and under "Layout" the House outline. Above it, a two-way pipe size switch: thin or thick.
 - Middle: the drawing, on a grid, with pan and zoom.
   - Drag a part from the panel onto the drawing.
   - Click a connection point on one part, then a connection point on another: a pipe is drawn between them in the chosen size, with square corners.
@@ -57,7 +57,7 @@ Pass or fail checks on geyser and shower pressure come later (section 9). The pr
 | Part | Settings (defaults) | In Test |
 | --- | --- | --- |
 | Mains | Pressure (400 kPa), on at start (yes) | Click on or off |
-| Tank | Capacity (2500 L), height (1.75 m), level at start (50%), float valve on the inlet (yes) | Level; set empty, half, full |
+| Tank | Capacity (2500 L), height (1.75 m), level at start (50%), float valve on the inlet (yes), inlet on the right (no: the inlet is at the top left) | Level; set empty, half, full |
 | Pump | Shut-off pressure (450 kPa), flow at open outlet (70 L/min), on at start (no) | Switch, with light |
 | Pump with controller | The pump's two settings (520 kPa, 45 L/min), start pressure (150 kPa, set from 150 to 300), stop delay (10 s) | Switch between auto (at the start) and off; in failure a click is Reset. The picture has Power, Failure and On lights, and the readout says running, standing by, failed or off |
 | Valve | Open at start (yes) | Click open or closed |
@@ -65,8 +65,12 @@ Pass or fail checks on geyser and shower pressure come later (section 9). The pr
 | Stopper | None | None |
 | Pipe, thin and thick | Size (15 mm and 22 mm, changeable per project), length (drawn, or typed) | Flow and direction |
 | Tap, Shower, Garden tap | Flow when fully open at 300 kPa (12, 9, 18 L/min), open at start (no) | Click open or closed; flow and pressure |
+| Toilet | Cistern volume (6 L), fill flow at 300 kPa (6 L/min) | Click to flush; the cistern then refills and shuts. A click while it refills does nothing. Readout: flow, pressure, litres to go |
+| House outline | Width (10 m), height of the walls (5 m); its name ("House") | Nothing: a picture only |
 | Geyser | Volume (150 L), rated pressure (400 kPa) | Water passes through; inlet pressure shown beside its rating |
 
+- A toilet is an outlet with one `in` point, drawn as a cistern and a pan. It is shut until it is flushed. A flush gives its cistern its whole volume to take in; while it takes it in, it is an open outlet at its fill flow, and it shuts itself the moment the litres are in. With no water reaching it, it waits and carries on when water returns. The litres still to go are kept in the simulation state, so the scrubber carries them. The timeline marks the flush, not the finish.
+- A house outline is only a picture: no connection points, ignored by the engine, the findings and the loose-ends check. It is drawn behind everything, with its name written inside. Moving it does not move what is drawn inside it. In Test it cannot be clicked and has no readout.
 - A tank's inlet is at the top: water falls in, so nothing siphons back out through it, and the float valve shuts it when the tank is full. Its outlet is at the bottom, and water can go either way through it.
 - A pump that is off lets nothing through. A bypass is a pipe the person draws.
 - A pump with a controller is one part with an inlet and an outlet, drawn as a pump with a small controller box on top. Its switch is its power. While powered, the controller decides whether the pump runs (section 4). It has a check valve built in: whether running or not, nothing flows backwards through it.

@@ -37,7 +37,7 @@ export function buildView(doc: ProjectDoc, solution: Solution, state: SimState, 
     const r = solution.parts[part.id]
     if (!r) continue
     if (CONTROLLABLE[part.type] && !locked && part.id in state.controls) clickable.push(part.id)
-    if (part.type === 'tank' && !locked) clickable.push(part.id)
+    if ((part.type === 'tank' || part.type === 'toilet') && !locked) clickable.push(part.id)
     switch (r.type) {
       case 'mains':
         partStates[part.id] = { on: r.on }
@@ -73,6 +73,17 @@ export function buildView(doc: ProjectDoc, solution: Solution, state: SimState, 
         if (lines.length) readouts[part.id] = { lines, tone: r.open && r.flowLMin < still ? 'warning' : 'normal' }
         break
       }
+      case 'toilet': {
+        partStates[part.id] = { filling: r.filling }
+        if (r.filling) {
+          const lines = [r.flowLMin >= still ? `filling, ${(Math.round(r.toGoL * 10) / 10).toString()} L to go` : 'waiting for water', ...(r.flowLMin >= still ? [flowWords(r.flowLMin)] : [])]
+          if (r.pressureKPa !== null) lines.push(kPa(r.pressureKPa))
+          readouts[part.id] = { lines, tone: r.flowLMin < still ? 'warning' : 'normal' }
+        } else if (r.pressureKPa !== null) readouts[part.id] = { lines: [kPa(r.pressureKPa)] }
+        break
+      }
+      case 'house':
+        break
       case 'geyser': {
         const rated = part.type === 'geyser' ? part.props.ratedKPa : 0
         readouts[part.id] = { lines: [r.inletPressureKPa === null ? 'no water' : kPa(r.inletPressureKPa), `rated ${rated} kPa`], side: 'above' }

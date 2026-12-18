@@ -16,7 +16,7 @@ export function initialState(doc: ProjectDoc): SimState {
     const control = controlAtStart(part)
     if (control !== null) controls[part.id] = control
   }
-  const start: SimState = { tS: 0, tankVolumeL, controls, controllers: copyControllers(net, undefined), heldHeadM: {} }
+  const start: SimState = { tS: 0, tankVolumeL, controls, controllers: copyControllers(net, undefined), heldHeadM: {}, cisternToGoL: {} }
   // Water that is supplied at the start is remembered, so that cutting its supply shuts it in.
   const h = solveHydraulics(net, start)
   return { ...start, heldHeadM: heldRecord(net, h.nextHeldM) }
@@ -35,6 +35,17 @@ export function resetController(state: SimState, partId: string): SimState {
   return { ...state, controllers: { ...state.controllers, [partId]: { ...c, failed: false, lowFlowS: 0 } } }
 }
 
+/**
+ * Flush a toilet. A cistern that is full takes in its whole volume again; one that is still
+ * refilling is left as it is, so a second click does nothing.
+ */
+export function flushToilet(doc: ProjectDoc, state: SimState, partId: string): SimState {
+  const part = doc.parts.find((p) => p.id === partId)
+  if (!part || part.type !== 'toilet') return state
+  if ((state.cisternToGoL?.[partId] ?? 0) > 0) return state
+  return { ...state, cisternToGoL: { ...state.cisternToGoL, [partId]: part.props.cisternL } }
+}
+
 export function setTankVolume(doc: ProjectDoc, state: SimState, partId: string, volumeL: number): SimState {
   const tank = doc.parts.find((p) => p.id === partId)
   if (!tank || tank.type !== 'tank' || !Number.isFinite(volumeL)) return state
@@ -46,4 +57,4 @@ export { advance, advanceWithEvents, settle, solve }
 export { advanceWithTotals, type WaterTotals } from './advance'
 export { createTimeline } from './timeline'
 
-export const engine: Engine = { initialState, solve, advance, advanceWithEvents, settle, setControl, resetController, setTankVolume }
+export const engine: Engine = { initialState, solve, advance, advanceWithEvents, settle, setControl, flushToilet, resetController, setTankVolume }

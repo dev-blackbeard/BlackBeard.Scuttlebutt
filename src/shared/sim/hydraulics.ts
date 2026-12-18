@@ -145,7 +145,8 @@ export function solveHydraulics(net: Network, state: SimState, held?: Float64Arr
         break
       case 'valve':
       case 'outlet':
-        on[k] = controlValue(net, state, link.partId!) ? 1 : 0
+        // A toilet's cistern is open only while it is taking in water after a flush.
+        on[k] = (link.cistern ? (state.cisternToGoL?.[link.partId!] ?? 0) > 0 : controlValue(net, state, link.partId!)) ? 1 : 0
         if (link.kind === 'outlet') sinkHeadM[k] = nodes[link.from].elevM
         break
       case 'mainsOff':

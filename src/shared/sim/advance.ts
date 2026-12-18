@@ -29,6 +29,8 @@ export interface WaterTotals {
 interface Rates {
   /** Litres per second into each tank, after a full tank's surplus has spilt. */
   dV: Float64Array
+  /** Litres per second the toilets' cisterns have still to take in: zero or negative. */
+  dC: Float64Array
   /** Litres per minute through each pump that has a controller. */
   autoFlowLMin: number[]
   mainsIn: number
@@ -40,14 +42,27 @@ interface Rates {
 /** A tank this close to its capacity is full: what comes in beyond what goes out spills over. */
 export const FULL_FRAC = 1e-12
 
-/** The state as the solver sees it: the tank volumes being stepped, and the controllers as they are. */
-function viewOf(net: Network, state: SimState, volumes: Float64Array, controllers: Record<string, ControllerState>): SimState {
+/** A cistern with less than this left to take in is full (litres). */
+const CISTERN_FULL_L = 1e-9
+
+/** The state as the solver sees it: the tank volumes and cisterns being stepped, and the controllers as they are. */
+function viewOf(net: Network, state: SimState, volumes: Float64Array, controllers: Record<string, ControllerState>, toGo: Float64Array): SimState {
   const tankVolumeL: Record<string, number> = {}
   net.tanks.forEach((t, i) => (tankVolumeL[t.partId] = volumes[i]))
-  return { ...state, tankVolumeL, controllers }
+  return { ...state, tankVolumeL, controllers, cisternToGoL: cisternRecord(net, toGo) }
 }
 
-function rates(net: Network, h: Hydraulics, volumes: Float64Array): Rates {
+function cisternRecord(net: Network, toGo: Float64Array): Record<string, number> {
+  const out: Record<string, number> = {}
+  net.cisterns.forEach((c, i) => (out[c.partId] = toGo[i]))
+  return out
+}
+
+function rates(net: Network, h: Hydraulics, volumes: Float64Array, toGo: Float64Array): Rates {
+  const dC = new Float64Array(net.cisterns.length)
+  net.cisterns.forEach((c, i) => {
+    if (toGo[i] > 0 && h.used[c.link]) dC[i] = -h.qM3S[c.link] * 1000
+  })
   const dV = new Float64Array(net.tanks.length)
   let overflow = 0
   net.tanks.forEach((t, i) => {
@@ -68,7 +83,7 @@ function rates(net: Network, h: Hydraulics, volumes: Float64Array): Rates {
   net.links.forEach((link, k) => {
     if (link.kind === 'outlet' && h.used[k]) outlets += h.qM3S[k] * 1000
   })
-  return { dV, autoFlowLMin: net.autoPumps.map((ap) => pumpFlowLMin(h, ap.link)), mainsIn, mainsBack, outlets, overflow }
+  return { dV, dC, autoFlowLMin: net.autoPumps.map((ap) => pumpFlowLMin(h, ap.link)), mainsIn, mainsBack, outlets, overflow }
 }
 
 /** Advance, and also report the water that came in and went out on the way, and what the pump
@@ -88,18 +103,20 @@ export function advanceWithTotals(doc: ProjectDoc, state: SimState, seconds: num
   const controllers = copyControllers(net, state.controllers)
   const held = heldArray(net, state.heldHeadM)
   const powered = net.autoPumps.map((ap) => controlValue(net, state, ap.partId))
+  // Litres each toilet's cistern still has to take in.
+  const C = new Float64Array(net.cisterns.map((c) => Math.min(c.volumeL, Math.max(0, state.cisternToGoL?.[c.partId] ?? 0))))
 
   let t = 0
   /** The system at this moment, settled: the controllers have reacted to it. */
   const settle = (): Hydraulics => {
     const at = { ...state, tS: state.tS + t }
-    return settleInstant(net, { ...viewOf(net, at, V, controllers) }, controllers, held, events, () => ({
-      ...viewOf(net, at, V, copyControllers(net, controllers)),
+    return settleInstant(net, { ...viewOf(net, at, V, controllers, C) }, controllers, held, events, () => ({
+      ...viewOf(net, at, V, copyControllers(net, controllers), C),
       heldHeadM: heldRecord(net, held),
     }))
   }
   let h: number = maxStepS
-  let k1 = rates(net, settle(), V)
+  let k1 = rates(net, settle(), V, C)
   let guard = 0
   while (seconds - t > 1e-9 && guard++ < 1_000_000) {
     h = Math.min(h, maxStepS, seconds - t)
@@ -123,6 +140,20 @@ export function advanceWithTotals(doc: ProjectDoc, state: SimState, seconds: num
       }
     })
 
+    // ... and on a cistern becoming full.
+    let cEvent = -1
+    net.cisterns.forEach((_, i) => {
+      const rate = k1.dC[i]
+      if (rate < 0 && C[i] > 0) {
+        const dt = -C[i] / rate
+        if (dt > 0 && dt <= h) {
+          h = dt
+          event = -1
+          cEvent = i
+        }
+      }
+    })
+
     // Land exactly on the moment a controller stops its pump: the flow has been low for the
     // whole stop delay.
     let stopping = -1
@@ -140,10 +171,14 @@ export function advanceWithTotals(doc: ProjectDoc, state: SimState, seconds: num
     const Vp = new Float64Array(V.length)
     for (let i = 0; i < V.length; i++) Vp[i] = Math.min(cap[i], Math.max(0, V[i] + h * k1.dV[i]))
     if (event >= 0) Vp[event] = target
-    const k2 = rates(net, solveHydraulics(net, viewOf(net, state, Vp, controllers), held), Vp)
+    const Cp = new Float64Array(C.length)
+    for (let i = 0; i < C.length; i++) Cp[i] = Math.max(0, C[i] + h * k1.dC[i])
+    if (cEvent >= 0) Cp[cEvent] = 0
+    const k2 = rates(net, solveHydraulics(net, viewOf(net, state, Vp, controllers, Cp), held), Vp, Cp)
 
     let err = 0
     for (let i = 0; i < V.length; i++) err = Math.max(err, (Math.abs(k2.dV[i] - k1.dV[i]) * h) / 2 / cap[i])
+    net.cisterns.forEach((c, i) => (err = Math.max(err, (Math.abs(k2.dC[i] - k1.dC[i]) * h) / 2 / c.volumeL)))
     if (err > stepErrorFrac && h > minStepS) {
       h = Math.max(minStepS, h * Math.max(0.1, 0.9 * Math.sqrt(stepErrorFrac / err)))
       continue
@@ -151,13 +186,18 @@ export function advanceWithTotals(doc: ProjectDoc, state: SimState, seconds: num
 
     // A step that lands on an event keeps the rate it started with, so it lands exactly; any
     // other step takes the average of the rates at its two ends.
-    const w2 = event >= 0 ? 0 : 0.5
+    const w2 = event >= 0 || cEvent >= 0 ? 0 : 0.5
     const w1 = 1 - w2
     const Vn = new Float64Array(V.length)
     let outside = false
     for (let i = 0; i < V.length; i++) {
       Vn[i] = event === i ? target : V[i] + h * (w1 * k1.dV[i] + w2 * k2.dV[i])
       if (Vn[i] < -1e-9 * cap[i] || Vn[i] > cap[i] * (1 + 1e-9)) outside = true
+    }
+    const Cn = new Float64Array(C.length)
+    for (let i = 0; i < C.length; i++) {
+      Cn[i] = cEvent === i ? 0 : C[i] + h * (w1 * k1.dC[i] + w2 * k2.dC[i])
+      if (Cn[i] < -1e-9 * net.cisterns[i].volumeL) outside = true
     }
     if (outside && h > minStepS) {
       h = Math.max(minStepS, h / 2)
@@ -172,6 +212,7 @@ export function advanceWithTotals(doc: ProjectDoc, state: SimState, seconds: num
       if (Vn[i] > cap[i]) totals.overflowL += Vn[i] - cap[i]
       V[i] = Math.min(cap[i], Math.max(0, Vn[i]))
     }
+    for (let i = 0; i < C.length; i++) C[i] = Cn[i] < CISTERN_FULL_L ? 0 : Cn[i]
     // A controller counts the time its pump has been running with next to no flow.
     net.autoPumps.forEach((ap, j) => {
       const c = controllers[ap.partId]
@@ -180,13 +221,13 @@ export function advanceWithTotals(doc: ProjectDoc, state: SimState, seconds: num
       else c.lowFlowS = stopping === j ? ap.stopDelayS : c.lowFlowS + h
     })
     t += h
-    k1 = rates(net, settle(), V)
+    k1 = rates(net, settle(), V, C)
     h = h * Math.min(4, err > 0 ? 0.9 * Math.sqrt(stepErrorFrac / err) : 4)
   }
 
   const tankVolumeL = { ...state.tankVolumeL }
   tanks.forEach((tank, i) => (tankVolumeL[tank.partId] = V[i]))
-  return { state: { ...state, tS: state.tS + seconds, tankVolumeL, controllers, heldHeadM: heldRecord(net, held) }, totals, events }
+  return { state: { ...state, tS: state.tS + seconds, tankVolumeL, controllers, heldHeadM: heldRecord(net, held), cisternToGoL: cisternRecord(net, C) }, totals, events }
 }
 
 export function advance(doc: ProjectDoc, state: SimState, seconds: number): SimState {

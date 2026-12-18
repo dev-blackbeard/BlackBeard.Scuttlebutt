@@ -3,6 +3,7 @@
 // to a person. Nothing here knows about the screen, so every result can be checked with parseDoc.
 import { CONFIG } from '../../shared/config'
 import { newPart, type GridPoint, type Part, type PartType, type Pipe, type PipeSize, type PipeSizeSpec, type PortRef, type ProjectDoc, type PropsByType, type Rotation } from '../../shared/model'
+import { propRange } from '../../shared/validate'
 import { PART_KINDS, drawnLengthM, pipeLengthM, pipePath, portPosition, portsOf } from '../../shared/parts'
 
 /** A refused edit. The message says why, in words that can be shown as they are. */
@@ -217,6 +218,7 @@ export function turnPart(doc: ProjectDoc, id: string): ProjectDoc {
 /** Mirror left to right. The pipes follow the connection points. */
 export function mirrorPart(doc: ProjectDoc, id: string): ProjectDoc {
   const part = find(doc, id)
+  if (part.type === 'house') throw new EditError('A house outline cannot be mirrored.')
   return rerouteMoved(doc, replacePart(doc, { ...part, flip: !part.flip }))
 }
 
@@ -481,8 +483,10 @@ export function setPartProps<T extends PartType>(doc: ProjectDoc, id: string, pa
   const part = find(doc, id)
   for (const [key, value] of Object.entries(patch)) {
     if (typeof value !== 'number') continue
-    const [lo, hi] = key === 'startLevelPct' ? [0, 100] : [1e-6, 1e7]
-    if (!Number.isFinite(value) || value < lo || value > hi) throw new EditError(key === 'startLevelPct' ? 'A level must be from 0 to 100 percent.' : 'That setting must be a number more than 0.')
+    const [lo, hi] = propRange(part.type, key)
+    if (!Number.isFinite(value) || value < lo || value > hi) {
+      throw new EditError(key === 'startLevelPct' ? 'A level must be from 0 to 100 percent.' : lo > 1e-3 ? `That setting must be from ${lo} to ${hi}.` : 'That setting must be a number more than 0.')
+    }
   }
   const next = { ...part, props: { ...part.props, ...patch } } as Part
   // A tank's size sets where its connection points are, so its pipes follow.

@@ -41,7 +41,7 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react'
 import { CONFIG } from '../../shared/config'
 import type { GridPoint, Part, PortRef, ProjectDoc } from '../../shared/model'
-import { boundsOf, looseEnds, partLabel, pipeLengthM, pipePath, portKey, portsOf } from '../../shared/parts'
+import { boundsOf, houseSquares, looseEnds, partLabel, pipeLengthM, pipePath, portKey, portsOf } from '../../shared/parts'
 import { PlacedSymbol, type PartVisual } from './symbols'
 import './diagram.css'
 
@@ -203,20 +203,66 @@ interface Box {
 const overlaps = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
 const CHAR_PX = 6.6
 
+/** Where a part's name is written, in grid squares with y up. The text hangs down from `y`. */
+export interface NamePlace {
+  x: number
+  y: number
+  /** 'middle': centred on x. 'start': begins at x. 'end': finishes at x. */
+  anchor: 'middle' | 'start' | 'end'
+}
+
+/** Does the straight piece of pipe from a to b touch the box? */
+function segmentTouches(a: GridPoint, b: GridPoint, box: Box): boolean {
+  let t0 = 0
+  let t1 = 1
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  for (const [p, q] of [
+    [-dx, a.x - box.x0],
+    [dx, box.x1 - a.x],
+    [-dy, a.y - box.y0],
+    [dy, box.y1 - a.y],
+  ]) {
+    if (p === 0) {
+      if (q < 0) return false
+    } else {
+      const t = q / p
+      if (p < 0) t0 = Math.max(t0, t)
+      else t1 = Math.min(t1, t)
+      if (t0 > t1) return false
+    }
+  }
+  return true
+}
+
 /**
- * Which names and lengths have room to be written at this zoom. Text keeps its size on the screen,
- * so zoomed out there is not room for all of it: a label that would sit on another label or on
- * another part is left out until the drawing is zoomed in. Readouts are always kept.
+ * Which names and lengths have room to be written at this zoom, and where each name goes. Text
+ * keeps its size on the screen, so zoomed out there is not room for all of it: a label that would
+ * sit on another label or on another part is left out until the drawing is zoomed in. Readouts are
+ * always kept.
+ *
+ * A name goes under its part. If that spot is taken (another part or name is there) or a pipe
+ * runs through it, the name tries the right of the part, then the left, then above. It only sits
+ * on a pipe when every spot beside the part is taken as well. A house outline is a picture behind
+ * the rest: it never blocks a name, and its own name is written inside it.
  */
-export function planLabels(doc: ProjectDoc, k: number, readouts: Record<string, Readout> | undefined, firstIds: readonly string[], wantLengths: boolean): { names: Set<string>; lengths: Set<string> } {
+export function planLabels(doc: ProjectDoc, k: number, readouts: Record<string, Readout> | undefined, firstIds: readonly string[], wantLengths: boolean): { names: Map<string, NamePlace>; lengths: Set<string> } {
   const sq = 1 / (S * k)
   const placed: Box[] = []
+  const solid = doc.parts.filter((p) => p.type !== 'house')
   const bounds = new Map(doc.parts.map((p) => [p.id, boundsOf(p, doc.gridM)]))
-  const names = new Set<string>()
+  const names = new Map<string, NamePlace>()
   const lengths = new Set<string>()
   const lineH = D.labelFontPx + 2
+  // Pipes are in the way of a name: each leg, as a thin box round it.
+  const legs: [GridPoint, GridPoint, number][] = []
+  for (const pipe of doc.pipes) {
+    const path = pipePath(doc, pipe)
+    for (let i = 1; path && i < path.length; i++) legs.push([path[i - 1], path[i], D.pipeWidthSquares[pipe.size] / 2 + D.nameClearSquares])
+  }
+  const onPipe = (box: Box) => legs.some(([a, b, r]) => segmentTouches(a, b, { x0: box.x0 - r, y0: box.y0 - r, x1: box.x1 + r, y1: box.y1 + r }))
   const free = (box: Box, ownId?: string) =>
-    !placed.some((o) => overlaps(box, o)) && !doc.parts.some((p) => p.id !== ownId && overlaps(box, { x0: bounds.get(p.id)!.minX, y0: bounds.get(p.id)!.minY, x1: bounds.get(p.id)!.maxX, y1: bounds.get(p.id)!.maxY }))
+    !placed.some((o) => overlaps(box, o)) && !solid.some((p) => p.id !== ownId && overlaps(box, { x0: bounds.get(p.id)!.minX, y0: bounds.get(p.id)!.minY, x1: bounds.get(p.id)!.maxX, y1: bounds.get(p.id)!.maxY }))
   for (const [id, r] of Object.entries(readouts ?? {})) {
     const b = bounds.get(id)
     if (!b) continue
@@ -227,19 +273,31 @@ export function planLabels(doc: ProjectDoc, k: number, readouts: Record<string, 
     const y1 = side === 'right' ? b.maxY : side === 'above' ? b.maxY + 0.2 + h : b.minY - 1.4
     placed.push({ x0, y0: y1 - h, x1: x0 + w, y1 })
   }
-  const order = doc.parts
+  const area = (id: string) => (bounds.get(id)!.maxX - bounds.get(id)!.minX) * (bounds.get(id)!.maxY - bounds.get(id)!.minY)
+  const order = solid
     .filter((p) => p.type !== 'junction' || p.name.trim())
-    .sort((a, b) => Number(firstIds.includes(b.id)) - Number(firstIds.includes(a.id)) || (bounds.get(b.id)!.maxX - bounds.get(b.id)!.minX) * (bounds.get(b.id)!.maxY - bounds.get(b.id)!.minY) - (bounds.get(a.id)!.maxX - bounds.get(a.id)!.minX) * (bounds.get(a.id)!.maxY - bounds.get(a.id)!.minY))
+    .sort((a, b) => Number(firstIds.includes(b.id)) - Number(firstIds.includes(a.id)) || area(b.id) - area(a.id))
   for (const part of order) {
     const b = bounds.get(part.id)!
     const lines = wrapName(partLabel(part))
     const w = Math.max(...lines.map((l) => l.length)) * CHAR_PX * sq
     const h = lines.length * (D.labelFontPx + 1) * sq
     const cx = (b.minX + b.maxX) / 2
-    const box = { x0: cx - w / 2, y0: b.minY - 0.4 - h - 0.1, x1: cx + w / 2, y1: b.minY - 0.4 }
-    if (firstIds.includes(part.id) || free(box, part.id)) {
-      names.add(part.id)
-      placed.push(box)
+    const cy = (b.minY + b.maxY) / 2
+    const gap = D.nameGapSquares
+    // Below, right, left, above.
+    const spots: { place: NamePlace; box: Box }[] = [
+      { place: { x: cx, y: b.minY - 0.4, anchor: 'middle' }, box: { x0: cx - w / 2, y0: b.minY - 0.4 - h - 0.1, x1: cx + w / 2, y1: b.minY - 0.4 } },
+      { place: { x: b.maxX + gap, y: cy + h / 2, anchor: 'start' }, box: { x0: b.maxX + gap, y0: cy - h / 2, x1: b.maxX + gap + w, y1: cy + h / 2 } },
+      { place: { x: b.minX - gap, y: cy + h / 2, anchor: 'end' }, box: { x0: b.minX - gap - w, y0: cy - h / 2, x1: b.minX - gap, y1: cy + h / 2 } },
+      { place: { x: cx, y: b.maxY + 0.4 + h, anchor: 'middle' }, box: { x0: cx - w / 2, y0: b.maxY + 0.4, x1: cx + w / 2, y1: b.maxY + 0.4 + h } },
+    ]
+    const forced = firstIds.includes(part.id)
+    // Off the pipes if there is a spot for it; on a pipe only as a last resort.
+    const spot = spots.find((s) => free(s.box, part.id) && !onPipe(s.box)) ?? spots.find((s) => free(s.box, part.id)) ?? (forced ? spots[0] : undefined)
+    if (spot) {
+      names.set(part.id, spot.place)
+      placed.push(spot.box)
     }
   }
   if (wantLengths && k >= D.lengthsMinZoom) {
@@ -400,15 +458,19 @@ export function Diagram({ doc, pipeStates, partStates, readouts, highlight, onPa
     const b = boundsOf(part, doc.gridM)
     const visual = partStates?.[part.id]
     const hl = highlight?.parts?.[part.id]
+    // A house outline is a picture: it can be picked in Setup (where there is a pointer), never in the Test tab.
+    const pickable = part.type !== 'house' || !!pointer
     return (
       <g key={part.id} className={`dg-part dg-part-${part.type}`} data-part-state={visual ? JSON.stringify(visual) : undefined}>
         {hl && <rect x={b.minX - 0.3} y={b.minY - 0.3} width={b.maxX - b.minX + 0.6} height={b.maxY - b.minY + 0.6} rx={0.3} className={`dg-hl dg-hl-${hl}`} />}
         <PlacedSymbol part={part} gridM={doc.gridM} visual={visual} />
-        <rect
-          x={b.minX} y={b.minY} width={b.maxX - b.minX} height={b.maxY - b.minY}
-          className={'dg-pick dg-pick-part' + (canClick(part.id) ? ' dg-clickable' : '')}
-          data-hit="part" data-id={part.id} data-control-id={`diagram.part.${part.id}`}
-        />
+        {pickable && (
+          <rect
+            x={b.minX} y={b.minY} width={b.maxX - b.minX} height={b.maxY - b.minY}
+            className={'dg-pick dg-pick-part' + (canClick(part.id) ? ' dg-clickable' : '')}
+            data-hit="part" data-id={part.id} data-control-id={`diagram.part.${part.id}`}
+          />
+        )}
       </g>
     )
   }
@@ -417,12 +479,26 @@ export function Diagram({ doc, pipeStates, partStates, readouts, highlight, onPa
   const textNode = (part: Part) => {
     const b = boundsOf(part, doc.gridM)
     const readout = readouts?.[part.id]
+    if (part.type === 'house') {
+      // Written inside the walls, at the top left, always.
+      const { heightSq } = houseSquares(part, doc.gridM)
+      return (
+        <g key={part.id} className="dg-text">
+          <Label at={{ x: b.minX + 0.5, y: b.minY + heightSq - 0.4 }} k={view.k}>
+            <text className="dg-name dg-house-name" fontSize={D.labelFontPx + 2} y={D.labelFontPx + 2} data-control-id={`diagram.name.${part.id}`}>
+              {part.name.trim() || 'House'}
+            </text>
+          </Label>
+        </g>
+      )
+    }
     const lines = wrapName(partLabel(part))
+    const place = plan.names.get(part.id)
     return (
       <g key={part.id} className="dg-text">
-        {plan.names.has(part.id) && (
-          <Label at={{ x: (b.minX + b.maxX) / 2, y: b.minY - 0.4 }} k={view.k}>
-            <text className="dg-name" textAnchor="middle" fontSize={D.labelFontPx}>
+        {place && (
+          <Label at={place} k={view.k}>
+            <text className="dg-name" textAnchor={place.anchor} fontSize={D.labelFontPx}>
               {lines.map((line, i) => (
                 <tspan key={i} x={0} y={D.labelFontPx + i * (D.labelFontPx + 1)}>
                   {line}
@@ -496,7 +572,9 @@ export function Diagram({ doc, pipeStates, partStates, readouts, highlight, onPa
             </text>
           </Label>
           <rect x={visible.x0} y={visible.y0} width={visible.x1 - visible.x0} height={visible.y1 - visible.y0} className="dg-background" data-control-id={`${controlId}.background`} />
-          {doc.parts.map(partNode)}
+          {/* houses are pictures behind everything else */}
+          {doc.parts.filter((p) => p.type === 'house').map(partNode)}
+          {doc.parts.filter((p) => p.type !== 'house').map(partNode)}
           {doc.pipes.map(pipeNode)}
           {doc.parts.map(textNode)}
           {showPorts && doc.parts.flatMap(portNodes)}

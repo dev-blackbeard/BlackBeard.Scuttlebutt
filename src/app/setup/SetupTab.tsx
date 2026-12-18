@@ -313,7 +313,7 @@ function Editor({ doc, onChange, undo, redo, canUndo, canRedo }: SetupTabProps) 
           <button type="button" disabled={!selPart || !PART_KINDS[selPart.type].turns} data-control-id="setup.turn" title="Turn a quarter (R)" onClick={turn}>
             Turn
           </button>
-          <button type="button" disabled={!selPart} data-control-id="setup.mirror" title="Mirror left to right (F)" onClick={mirror}>
+          <button type="button" disabled={!selPart || selPart.type === 'house'} data-control-id="setup.mirror" title="Mirror left to right (F)" onClick={mirror}>
             Mirror
           </button>
           {selPart?.type === 'checkValve' && (

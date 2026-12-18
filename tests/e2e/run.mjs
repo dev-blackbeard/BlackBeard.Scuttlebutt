@@ -422,6 +422,63 @@ async function main() {
     await id('test.speed.1').click()
   })
 
+  // ---- 9: a house outline and a toilet ----------------------------------------------------------
+  await step('9. A house outline and a toilet: drop both, join the toilet to a supply, flush it, see it fill and stop', async () => {
+    await page.goto(base)
+    await id('projects.create').click()
+    await id('projects.create.name').fill('E2E house')
+    await id('projects.create.from-blank').check()
+    await id('projects.create.submit').click()
+    await id('setup.undo').waitFor()
+    const canvas = await id('diagram').boundingBox()
+    const drag = async (type, fx, fy) => {
+      await id(`setup.part.${type}`).scrollIntoViewIfNeeded()
+      const from = await id(`setup.part.${type}`).boundingBox()
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(canvas.x + canvas.width * fx, canvas.y + canvas.height * fy, { steps: 8 })
+      await page.mouse.up()
+      await settle(200)
+    }
+    // The house first (it is behind everything), then a mains outside it and a toilet inside it.
+    await drag('house', 0.2, 0.85)
+    check((await page.locator('.dg-part-house').count()) === 1, 'The house outline should be on the drawing')
+    check(((await id('setup.settings.part').textContent()) ?? '').includes('House outline'), 'The new house should be selected')
+    await id('setup.part.name').fill('Cottage')
+    await id('setup.part.name').press('Enter')
+    await settle(200)
+    check((await id(`diagram.name.${await page.locator('.dg-part-house [data-control-id^="diagram.part."]').getAttribute('data-id')}`).textContent()) === 'Cottage', 'The house name should be written on the house')
+    await drag('mains', 0.08, 0.7)
+    await drag('toilet', 0.5, 0.65)
+    const toiletId = await page.locator('.dg-part-toilet [data-control-id^="diagram.part."]').getAttribute('data-id')
+    const mainsId = await page.locator('.dg-part-mains [data-control-id^="diagram.part."]').getAttribute('data-id')
+    // A click inside the outline on the toilet goes to the toilet, not the house.
+    await id(`diagram.part.${toiletId}`).click()
+    await settle(200)
+    check(((await id('setup.settings.part').textContent()) ?? '').includes('Toilet'), 'A click on the toilet inside the house should select the toilet')
+    await id(`diagram.port.${mainsId}.out`).click()
+    await id(`diagram.port.${toiletId}.in`).click()
+    await settle(300)
+    await page.screenshot({ path: join(dir, 'step9-setup.png') })
+
+    await goTo('test')
+    check(!(await page.locator('.dg-part-house .dg-pick').count()), 'The house should not be clickable in the Test tab')
+    check(!(await reading(toiletId)).includes('filling'), `The cistern should start full (reads: ${await reading(toiletId)})`)
+    await click(toiletId)
+    check(await reads(toiletId, 'filling'), `Flushing should start the refill (reads: ${await reading(toiletId)})`)
+    check(/to go/.test(await reading(toiletId)), 'The readout should say how many litres are to go')
+    const flushMarks = async () => (await marks()).filter((m) => m.label.includes('flushed')).length
+    check((await flushMarks()) === 1, 'The flush should be marked once')
+    await click(toiletId) // while it refills: nothing
+    check((await flushMarks()) === 1, 'A click while it refills should do nothing')
+    await page.screenshot({ path: join(dir, 'step9-filling.png') })
+    await id('test.speed.10').click()
+    await waitUntil('the cistern to fill and shut', async () => !(await reads(toiletId, 'filling')))
+    check((await flushMarks()) === 1, 'Nothing more should be marked when it is full')
+    await id('test.speed.1').click()
+    await page.screenshot({ path: join(dir, 'step9-full.png') })
+  })
+
   check(problems.length === 0, 'The page raised errors: ' + problems.join(' | '))
   if (process.env.E2E_SHOTS) console.log(`(screenshots kept: ${dir})`)
 }
