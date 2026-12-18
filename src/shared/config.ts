@@ -30,6 +30,36 @@ export const CONFIG = {
     /** The smallest and largest scale a project may set. */
     gridMMin: 0.05,
     gridMMax: 2,
+    /** Size of one grid square on the screen at zoom 1, in pixels. */
+    pxPerSquare: 28,
+    /** How far the drawing may be zoomed out and in. */
+    zoomMin: 0.12,
+    zoomMax: 6,
+    /** Each wheel notch multiplies the zoom by this much. */
+    zoomPerNotch: 1.18,
+    /** Empty space left around the drawing by "fit", in grid squares. */
+    fitMarginSquares: 3,
+    /** Line widths, in grid squares. A thick pipe must look clearly thicker than a thin one. */
+    pipeWidthSquares: { thin: 0.14, thick: 0.32 },
+    partStrokeSquares: 0.075,
+    /** A connection point: the dot, and how close the pointer must be to pick it, in grid squares. */
+    portRadiusSquares: 0.17,
+    portPickSquares: 0.4,
+    /** How close the pointer must be to a pipe to pick it, in pixels on the screen. */
+    pipePickPx: 9,
+    /** A press that moves less than this is a click, not a drag, in pixels. */
+    dragStartPx: 4,
+    /** Text on the drawing, in pixels on the screen. It does not shrink when zoomed out. */
+    labelFontPx: 12,
+    lengthFontPx: 11,
+    /** Pipe lengths are hidden when the drawing is zoomed out further than this. */
+    lengthsMinZoom: 0.3,
+    /** Moving water: dash speed grows with flow between these, in grid squares per second. */
+    flow: { fullFlowLMin: 60, slowSquaresPerS: 1.5, fastSquaresPerS: 9 },
+    /** A pipe fitted with a valve keeps at least this much on each side of it, in grid squares. */
+    inlineMinSideSquares: 1,
+    /** A dropped part lands on a pipe if its drop point is within this many grid squares of it. */
+    inlineReachSquares: 0.7,
   },
 
   /** The two pipe sizes a project starts with. Bore is the inside diameter the water sees. */
