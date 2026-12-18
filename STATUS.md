@@ -6,19 +6,24 @@
 | 1. Engine | Done: the solver, time stepping, findings and the timeline; agrees with EPANET to within 0.03% ([hand-over](docs/handover/engine.md)) |
 | 2. Projects | Done: the API, the projects page, and the project screen's loading, saving, undo and redo ([hand-over](docs/handover/projects.md)) |
 | 3. Setup tab | Done: the drawing, the parts panel, drag, join, junction, inline fit, settings, loose ends ([hand-over](docs/handover/setup.md)) |
-| 4. Test tab | Not started |
-| 5. Sample tuned, browser test, deploy | Not started |
+| 4. Test tab | Done: the live run on the drawing, switches, tank shortcuts, speeds, the scrubber, findings in plain words ([hand-over](docs/handover/test.md)) |
+| 5. Sample tuned, browser test, deploy | Done: `npm run test:e2e` walks the main story in a browser (8 steps); version 1 is deployed |
 
 ## What works today
 
 - The site password gate, with tests.
-- The app shell: header, and a project screen with the left tab panel and placeholder Setup and Test tabs.
+- The app shell: header, and a project screen with the left tab panel and the Setup and Test tabs.
 - Projects: create, open, duplicate, rename and delete, stored in the database. Changes save by themselves, with undo and redo.
 - The shared model, each part's connection points, reading a document from outside, and the sample project as data, with tests.
-- The Setup tab: build a system by dragging parts and clicking to join them. The drawing is ready for the Test tab to drive.
+- The Setup tab: build a system by dragging parts and clicking to join them.
+- The Test tab: the system runs live. Click the mains, the pump, valves and taps to switch them; click a tank to set its level; speed time up to 600x; drag the scrubber back and carry on from any earlier moment. Findings say in plain words what the water is doing and what is wrong.
 - BlackBeard branding: the mark in the header, on the password page and in the browser tab, and a splash when the app opens (`?splash` shows it again).
 - The public check on every commit and push.
 
 ## Known gaps
 
-- Nothing is simulated on screen yet: the engine is in, the Test tab is not.
+- No pass or fail checks on pressure at the geyser and showers yet (SPEC section 9). The pressures are shown; nothing judges them.
+- The geyser is a pass-through: its volume and heating are not modelled.
+- A short pipe shut in between a pump that is off and its closed check valve is reported as having no water reaching it. It is harmless, and it clears when the pump runs.
+- The Test tab's view starts at the fitted drawing each time the tab opens; pan and zoom are not remembered.
+- `?diagramDemo` in the address still shows the drawing's development page.
