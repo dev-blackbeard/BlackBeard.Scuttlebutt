@@ -60,3 +60,7 @@ Check valves in the sample are written exactly as before where nothing is in the
 - No sample project for this.
 - A toilet cannot leak, run on or be left half flushed; it is flush, fill, shut.
 - Parts do not belong to a house: no grouping, and no moving them together.
+
+## A fix found afterwards: a full tank's float valve
+
+A pump with a controller beside a full tank, with the mains then cut, started "by itself" at the end of any stretch of time with nothing touched. Cause: stepping time left the full tank a hair short of full (4e-10 L of rounding), and `floatOpening` then reported the float valve open by a hair. An open float valve is an open end, so the shut-in riser behind it counted as having a way out, lost its held pressure, and the controller read zero. Fix: a tank within 1e-9 of its capacity (as a fraction) has its float valve shut (`FLOAT_SHUT_FRAC` in `hydraulics.ts`). Test: `tests/sim/standby.test.ts` (it also checks that a half-full tank still makes the pump start at once).
