@@ -1,0 +1,316 @@
+// The browser test of the main story (SPEC section 8). It starts the app on a free port with a
+// throwaway database, drives it with Playwright, and exits non-zero on any failure. Nothing it
+// makes outlives it. On localhost there is no password page.
+import { spawn, spawnSync } from 'node:child_process'
+import { createRequire } from 'node:module'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const require = createRequire(import.meta.url)
+const { chromium } = require('playwright')
+
+const freePort = () =>
+  new Promise((resolve, reject) => {
+    const s = createServer()
+    s.once('error', reject)
+    s.listen(0, '127.0.0.1', () => {
+      const { port } = s.address()
+      s.close(() => resolve(port))
+    })
+  })
+
+const dir = mkdtempSync(join(tmpdir(), 'scuttlebutt-e2e-'))
+let server = null
+let browser = null
+let currentPage = null
+
+async function cleanup() {
+  try {
+    await browser?.close()
+  } catch {}
+  if (server?.pid) {
+    try {
+      process.kill(-server.pid, 'SIGTERM')
+    } catch {}
+  }
+  await new Promise((r) => setTimeout(r, 500))
+  rmSync(dir, { recursive: true, force: true })
+}
+
+const steps = []
+async function step(name, fn) {
+  process.stdout.write(`- ${name} ... `)
+  try {
+    await fn()
+    steps.push([name, true])
+    console.log('ok')
+  } catch (e) {
+    steps.push([name, false])
+    await currentPage?.screenshot({ path: join(dir, 'failed.png') }).catch(() => {})
+    console.log('FAILED')
+    throw e
+  }
+}
+const check = (cond, message) => {
+  if (!cond) throw new Error(message)
+}
+
+async function main() {
+  const migrate = spawnSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'APP_DB', '--local', '--persist-to', dir], { encoding: 'utf8' })
+  if (migrate.status !== 0) throw new Error('Could not apply the migrations:\n' + migrate.stdout + migrate.stderr)
+
+  const port = await freePort()
+  server = spawn('npx', ['vite', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
+    env: { ...process.env, SCUTTLEBUTT_PERSIST: dir },
+    stdio: 'ignore',
+    detached: true,
+  })
+  const base = `http://localhost:${port}`
+  const started = Date.now()
+  for (;;) {
+    try {
+      const r = await fetch(`${base}/api/projects`)
+      if (r.ok) break
+    } catch {}
+    check(Date.now() - started < 90_000, 'The app did not start in time')
+    await new Promise((r) => setTimeout(r, 500))
+  }
+
+  browser = await chromium.launch()
+  const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
+  currentPage = page
+  page.setDefaultTimeout(15_000)
+  const problems = []
+  page.on('pageerror', (e) => problems.push(e.message))
+  const id = (cid) => page.locator(`[data-control-id="${cid}"]`)
+
+  // ---- helpers -------------------------------------------------------------------------------
+  const reading = async (partId) => (await id(`test.reading.${partId}`).textContent().catch(() => null)) ?? ''
+  const litres = async (partId) => {
+    const m = (await reading(partId)).match(/([\d.]+) L\b/)
+    return m ? Number(m[1]) : NaN
+  }
+  const flowOf = async (partId) => {
+    const m = (await reading(partId)).match(/([\d.]+) L\/min/)
+    return m ? Number(m[1]) : 0
+  }
+  const finding = (code) => id(`test.finding.${code}`)
+  const hasFinding = async (code, text) => {
+    const all = await finding(code).allTextContents()
+    return text ? all.some((t) => t.includes(text)) : all.length > 0
+  }
+  const seconds = async () => Number(await id('test.clock').getAttribute('data-seconds'))
+  const goTo = async (tab) => {
+    await id(`project.tab.${tab}`).click()
+    await (tab === 'test' ? id('test.clock') : id('setup.undo')).waitFor()
+  }
+  const settle = (ms = 700) => page.waitForTimeout(ms)
+  const click = async (partId) => {
+    await id(`diagram.part.${partId}`).click()
+    await settle(150)
+  }
+  const warningsOnDrawing = () => page.locator('.dg-hl-warning').count()
+  const setRange = (value) =>
+    id('test.scrubber').evaluate((el, v) => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+      set.call(el, String(v))
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    }, value)
+  const waitUntil = async (what, fn, ms = 30_000) => {
+    const t0 = Date.now()
+    while (Date.now() - t0 < ms) {
+      if (await fn()) return
+      await page.waitForTimeout(200)
+    }
+    throw new Error(`Timed out waiting for ${what}`)
+  }
+
+  // ---- 1 -------------------------------------------------------------------------------------
+  await step('1. Open the sample from the projects list', async () => {
+    await page.goto(base)
+    await page.locator('[data-control-id^="projects.open."]').first().click()
+    await id('project.tab.test').waitFor()
+  })
+
+  // ---- 2 -------------------------------------------------------------------------------------
+  await step('2. Test: mains on, the main tank filling, the kitchen tap gives flow', async () => {
+    await goTo('test')
+    await waitUntil('the tank to be filling', () => hasFinding('tank-filling', 'Main tank is filling'))
+    check(!(await reading('mains')).includes('outage'), 'The mains should be on')
+    const before = await litres('tank')
+    await settle(2500)
+    check((await litres('tank')) > before, 'The main tank should be filling')
+    await click('tap-kitchen')
+    await settle(500)
+    check((await flowOf('tap-kitchen')) > 1, `The kitchen tap should run (reads: ${await reading('tap-kitchen')})`)
+    check(!(await hasFinding('outlet-no-water')), 'No tap should be said to lack water')
+    await page.screenshot({ path: join(dir, 'step2.png') })
+  })
+
+  // ---- 3 -------------------------------------------------------------------------------------
+  await step('3. Mains off: no water at the tap, and it is said. Pump on: it runs, nothing goes back', async () => {
+    await click('mains')
+    await waitUntil('the tap to lose its water', () => hasFinding('outlet-no-water', 'Kitchen cold tap has no water'))
+    check((await reading('mains')).includes('outage'), 'The mains should say outage')
+    await click('pump')
+    await waitUntil('the tap to run again', async () => (await flowOf('tap-kitchen')) > 1)
+    check(!(await hasFinding('mains-backflow')), 'Nothing should go back into the mains')
+    check(!(await hasFinding('pump-recirculating')), 'The pump should not send water round into the tank')
+    check((await warningsOnDrawing()) === 0, 'The drawing should show no warnings')
+    await page.screenshot({ path: join(dir, 'step3.png') })
+  })
+
+  // ---- 4 -------------------------------------------------------------------------------------
+  const deleteInSetup = async (partId) => {
+    await goTo('setup')
+    await id(`diagram.part.${partId}`).click()
+    await id('setup.delete').click()
+    await settle(300)
+  }
+  const mainsOffPumpOn = async () => {
+    await goTo('test')
+    await click('mains')
+    await click('pump')
+    await settle(800)
+  }
+  await step('4a. Delete the bypass check valve: water going round into the tank is called out', async () => {
+    await deleteInSetup('c-bypass')
+    await mainsOffPumpOn()
+    await waitUntil('the recirculation warning', () => hasFinding('pump-recirculating', 'round into Main tank'))
+    check((await warningsOnDrawing()) > 0, 'The warning should be drawn')
+    check(!(await hasFinding('mains-backflow')), 'With the mains check valve in, nothing goes back into the mains')
+    await finding('pump-recirculating').first().hover()
+    await settle(200)
+    check((await page.locator('.dg-hl-focus').count()) > 0, 'Hovering a finding should highlight its parts')
+    await page.screenshot({ path: join(dir, 'step4a.png') })
+  })
+  await step('4b. Delete the mains check valve as well: water going back into the mains is called out', async () => {
+    await deleteInSetup('c-mains')
+    await mainsOffPumpOn()
+    await waitUntil('the backflow warning', () => hasFinding('mains-backflow', 'going back into the mains'))
+    await page.screenshot({ path: join(dir, 'step4b.png') })
+  })
+
+  // ---- 5 -------------------------------------------------------------------------------------
+  await step('5. Undo both. Garden tap with the mains off: the tank falls (600x). Transfer valve: the lower tank fills', async () => {
+    await goTo('setup')
+    await id('setup.undo').click()
+    await id('setup.undo').click()
+    await settle(300)
+    await goTo('test')
+    // Undo brings back the very same drawing, so its earlier run is still there: start it again.
+    await id('test.reset').click()
+    await settle(200)
+    await click('mains')
+    check((await reading('mains')).includes('outage'), 'The mains should be off')
+    // Coming back to the tab leaves the run paused.
+    check(((await id('test.play').textContent()) ?? '').trim() === 'Play', 'The run should be paused on coming back')
+    await id('test.play').click()
+    await click('garden')
+    const start = await litres('tank')
+    check(start > 0, 'The tank should have water')
+    await id('test.speed.600').click()
+    await waitUntil('the main tank to fall', async () => (await litres('tank')) < start - 20)
+    check(await hasFinding('tank-draining', 'Main tank is emptying'), 'The tank should be said to be emptying')
+    await click('v-transfer')
+    const low = await litres('tank-low')
+    await waitUntil('the lower tank to fill', async () => (await litres('tank-low')) > low + 20)
+    await page.screenshot({ path: join(dir, 'step5.png') })
+  })
+
+  // ---- 6 -------------------------------------------------------------------------------------
+  await step('6. Scrub back, continue from there: time moves on from that moment', async () => {
+    await id('test.speed.1').click()
+    await id('test.play').click() // pause
+    const end = await seconds()
+    check(end > 100, 'There should be some history')
+    const marksBefore = await page.locator('[data-control-id^="test.mark."]').count()
+    check(marksBefore >= 3, `The timeline should mark what was changed (found ${marksBefore})`)
+    check((await page.locator('[data-control-id^="test.mark."]').first().getAttribute('data-label')) === 'Mains off', 'The first mark should be "Mains off"')
+    await setRange(end / 3)
+    await settle(300)
+    const back = await seconds()
+    check(back < end * 0.5, `Scrubbing should show an earlier moment (${back} of ${end})`)
+    check(await id('test.continue').isVisible(), '"Continue from here" should appear')
+    check(await id('test.now').isVisible(), '"Back to now" should appear')
+    const before = await seconds()
+    const mainsText = await reading('mains')
+    await click('mains')
+    check((await reading('mains')) === mainsText && (await seconds()) === before, 'Switches are locked in the past')
+    await id('test.now').click()
+    check((await seconds()) >= end - 1, '"Back to now" should return to the present')
+    await setRange(end / 3)
+    await id('test.continue').click()
+    const from = await seconds()
+    await settle(1500)
+    const after = await seconds()
+    check(after > from && after < end, `Time should move on from the earlier moment (from ${from}, then ${after}, was ${end})`)
+    check(!(await id('test.continue').isVisible()), 'The past buttons should go')
+    await id('test.reset').click()
+    await settle(200)
+    check((await seconds()) < 5, 'Reset should go back to the start')
+    check((await page.locator('[data-control-id^="test.mark."]').count()) === 0, 'Reset should clear the timeline')
+  })
+
+  // ---- 7 -------------------------------------------------------------------------------------
+  await step('7. A blank project: drag in a mains and a tap, join them, open the tap, see flow', async () => {
+    await page.goto(base)
+    await id('projects.create').click()
+    await id('projects.create.name').fill('E2E blank')
+    await id('projects.create.from-blank').check()
+    await id('projects.create.submit').click()
+    await id('setup.undo').waitFor()
+    const canvas = await id('diagram').boundingBox()
+    const drag = async (type, fx, fy) => {
+      const from = await id(`setup.part.${type}`).boundingBox()
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(canvas.x + canvas.width * fx, canvas.y + canvas.height * fy, { steps: 8 })
+      await page.mouse.up()
+      await settle(200)
+    }
+    await drag('mains', 0.3, 0.5)
+    await drag('tap', 0.6, 0.5)
+    const portOf = async (suffix) => {
+      const ids = await page.locator('[data-control-id^="diagram.port."]').evaluateAll((els) => els.map((e) => e.getAttribute('data-control-id')))
+      const found = ids.find((s) => s.endsWith(suffix))
+      check(found, `No connection point ${suffix}`)
+      return id(found)
+    }
+    await (await portOf('.out')).click()
+    await (await portOf('.in')).click()
+    await settle(300)
+    await goTo('test')
+    check((await page.locator('[data-control-id^="diagram.part."]').count()) === 2, 'The test drawing should hold the two parts')
+    const partIds = await page.locator('[data-control-id^="diagram.part."]').evaluateAll((els) => els.map((e) => e.getAttribute('data-control-id').replace('diagram.part.', '')))
+    let flowing = false
+    for (const pid of partIds) {
+      const text = await reading(pid)
+      if (text.includes('kPa')) {
+        await click(pid)
+        await settle(500)
+        if ((await flowOf(pid)) > 1) flowing = true
+      }
+    }
+    check(flowing, 'The tap should run')
+    await page.screenshot({ path: join(dir, 'step7.png') })
+  })
+
+  check(problems.length === 0, 'The page raised errors: ' + problems.join(' | '))
+  if (process.env.E2E_SHOTS) console.log(`(screenshots kept: ${dir})`)
+}
+
+let failed = false
+try {
+  await main()
+} catch (e) {
+  failed = true
+  console.error('\nThe browser test failed:', e.message)
+}
+if (!process.env.E2E_SHOTS) await cleanup()
+else try { await browser?.close() } catch {}
+if (process.env.E2E_SHOTS && server?.pid) try { process.kill(-server.pid, 'SIGTERM') } catch {}
+console.log(failed ? '\nFAILED' : `\nAll ${steps.length} steps passed.`)
+process.exit(failed ? 1 : 0)
