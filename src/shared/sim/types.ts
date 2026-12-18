@@ -54,6 +54,8 @@ export interface SimState {
   heldHeadM: Record<string, number>
   /** Litres each toilet's cistern still has to take in, by part id. Zero (or no entry) when it is full. */
   cisternToGoL: Record<string, number>
+  /** Litres of water each bladder tank holds, by part id. Zero (or no entry) when it is empty. */
+  vesselWaterL: Record<string, number>
 }
 
 export type PipeStatus =
@@ -130,6 +132,20 @@ export type PartReading =
       /** Pressure behind the toilet. Null with no supply. */
       pressureKPa: number | null
     }
+  | {
+      type: 'bladderTank'
+      /** Litres of water held. */
+      waterL: number
+      volumeL: number
+      /** The share of the vessel that is water, 0 to 100. */
+      levelPct: number
+      /** Pressure at its connection. Null where there is none to read (empty and nothing feeding it). */
+      pressureKPa: number | null
+      /** Flow into the vessel, litres per minute; negative when it is giving water out. */
+      flowLMin: number
+      prechargeKPa: number
+      ratedKPa: number
+    }
   | { type: 'house' }
   | { type: 'geyser'; flowLMin: number; inletPressureKPa: number | null }
   | { type: 'stopper' }
@@ -152,6 +168,11 @@ export type FindingCode =
   | 'autopump-cycling'
   | 'outlet-no-water'
   | 'toilet-waiting'
+  | 'vessel-holding'
+  | 'vessel-over-rated'
+  | 'vessel-precharge-high'
+  | 'vessel-draining'
+  | 'vessel-empty'
   | 'no-supply'
 
 /** One thing worth telling the person, in plain words, with the parts and pipes it is about. */

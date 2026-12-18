@@ -18,6 +18,8 @@ export type LinkLaw =
   | 'square'
   /** A pump: h = -h0 + r Q|Q|, so it adds h0 at no flow and nothing at its largest flow. */
   | 'pump'
+  /** A bladder tank: the head at the far end follows the water held (Boyle's law). */
+  | 'vessel'
 
 export type LinkKind =
   | 'pipe'
@@ -34,6 +36,8 @@ export type LinkKind =
   | 'tankOutlet'
   /** From an outlet's point into open air. */
   | 'outlet'
+  /** From a bladder tank's connection into its air cushion (see `vesselHeadM`). */
+  | 'vessel'
 
 export interface Link {
   /** The pipe id for a pipe, otherwise the part id. */
@@ -63,6 +67,8 @@ export interface Link {
   auto: boolean
   /** An outlet that is a toilet cistern: open only while it is refilling. */
   cistern: boolean
+  /** For the link of a bladder tank, its index in `vessels`. */
+  vessel: number
 }
 
 export interface NodeInfo {
@@ -110,6 +116,18 @@ export interface CisternInfo {
   link: number
 }
 
+export interface VesselInfo {
+  partId: string
+  node: number
+  /** Index of the vessel's link. */
+  link: number
+  volumeL: number
+  prechargeKPa: number
+  ratedKPa: number
+  /** Height of its connection above the ground, in metres. */
+  elevM: number
+}
+
 export interface Network {
   doc: ProjectDoc
   nodes: NodeInfo[]
@@ -121,6 +139,7 @@ export interface Network {
   mains: MainsInfo[]
   autoPumps: AutoPumpInfo[]
   cisterns: CisternInfo[]
+  vessels: VesselInfo[]
   partById: Map<string, Part>
   /** Link index of each part's own link (valve, check valve, pump, geyser, outlet). */
   partLink: Map<string, number>
@@ -168,7 +187,7 @@ export function compile(doc: ProjectDoc): Network {
   const fittingBore = (partId: string) => boreOfPart.get(partId) ?? doc.pipeSizes.thick.boreMm / 1000
 
   const links: Link[] = []
-  const blank = { lengthM: 0, boreM: 0, lam: 0, c: 0, b: 0, h0: 0, r: 0, tank: -1, auto: false, cistern: false }
+  const blank = { lengthM: 0, boreM: 0, lam: 0, c: 0, b: 0, h0: 0, r: 0, tank: -1, auto: false, cistern: false, vessel: -1 }
   const brokenPipes: string[] = []
   for (const pipe of doc.pipes) {
     const from = node(pipe.a.partId, pipe.a.portId)
@@ -200,6 +219,7 @@ export function compile(doc: ProjectDoc): Network {
   const mains: MainsInfo[] = []
   const autoPumps: AutoPumpInfo[] = []
   const cisterns: CisternInfo[] = []
+  const vessels: VesselInfo[] = []
   const partLink = new Map<string, number>()
   const k = CONFIG.sim.lossK
   const addPartLink = (part: Part, kind: LinkKind, fromPort: string, toPort: string | null, law: LinkLaw, extra: Partial<Link>) => {
@@ -253,6 +273,12 @@ export function compile(doc: ProjectDoc): Network {
         cisterns.push({ partId: part.id, volumeL: part.props.cisternL, link })
         break
       }
+      case 'bladderTank': {
+        const link = addPartLink(part, 'vessel', 'port', null, 'vessel', { vessel: vessels.length })
+        partLink.set(part.id, link)
+        vessels.push({ partId: part.id, node: node(part.id, 'port'), link, volumeL: part.props.volumeL, prechargeKPa: part.props.prechargeKPa, ratedKPa: part.props.ratedKPa, elevM: nodes[node(part.id, 'port')].elevM })
+        break
+      }
       case 'mains': {
         const offLink = addPartLink(part, 'mainsOff', 'out', null, 'square', { b: squareB(k.openEnd, bore) })
         mains.push({ partId: part.id, node: node(part.id, 'out'), pressureKPa: part.props.pressureKPa, offLink })
@@ -289,7 +315,7 @@ export function compile(doc: ProjectDoc): Network {
     linksAt[link.from].push(i)
     if (link.to >= 0) linksAt[link.to].push(i)
   })
-  return { doc, nodes, nodeIndex, links, linksAt, tanks, mains, autoPumps, cisterns, partById, partLink, brokenPipes }
+  return { doc, nodes, nodeIndex, links, linksAt, tanks, mains, autoPumps, cisterns, vessels, partById, partLink, brokenPipes }
 }
 
 // ------------------------------------------------------------------------------- friction factor
@@ -333,13 +359,55 @@ export function frictionFactor(re: number, relRough: number): [number, number] {
   return [f, df]
 }
 
+// ------------------------------------------------------------------------------ bladder tank
+
+/**
+ * The air in a bladder tank obeys Boyle's law at constant temperature, in absolute pressure:
+ * (P + atm) x (volume - water) = (precharge + atm) x volume. All pressures here are gauge, in kPa.
+ */
+export function vesselPressureKPa(v: Pick<VesselInfo, 'volumeL' | 'prechargeKPa'>, waterL: number): number {
+  const { atmosphereKPa: atm, maxWaterFrac, emptySpringFactor } = CONFIG.sim.vessel
+  const top = v.volumeL * maxWaterFrac
+  const at = (w: number) => ((v.prechargeKPa + atm) * v.volumeL) / (v.volumeL - w) - atm
+  const slope = (w: number) => ((v.prechargeKPa + atm) * v.volumeL) / (v.volumeL - w) ** 2
+  // Past either end the curve carries on in a straight line, so the solver can look there and come back.
+  if (waterL < 0) return v.prechargeKPa + emptySpringFactor * slope(0) * waterL
+  if (waterL > top) return at(top) + slope(top) * (waterL - top)
+  return at(waterL)
+}
+
+/** Pressure change per litre of water at this volume, in kPa per litre. */
+export function vesselSlopeKPaL(v: Pick<VesselInfo, 'volumeL' | 'prechargeKPa'>, waterL: number): number {
+  const { atmosphereKPa: atm, maxWaterFrac, emptySpringFactor } = CONFIG.sim.vessel
+  const top = v.volumeL * maxWaterFrac
+  const slope = (w: number) => ((v.prechargeKPa + atm) * v.volumeL) / (v.volumeL - w) ** 2
+  if (waterL < 0) return emptySpringFactor * slope(0)
+  return slope(Math.min(waterL, top))
+}
+
+/** Litres of water the vessel holds at a gauge pressure: zero at or below the pre-charge. */
+export function vesselWaterAtKPa(v: Pick<VesselInfo, 'volumeL' | 'prechargeKPa'>, pressureKPa: number): number {
+  if (!(pressureKPa > v.prechargeKPa)) return 0
+  const atm = CONFIG.sim.vessel.atmosphereKPa
+  return v.volumeL * (1 - (v.prechargeKPa + atm) / (pressureKPa + atm))
+}
+
+/** Head, in metres above the ground, of the water at the vessel's connection when it holds `waterL`. */
+export const vesselHeadM = (v: VesselInfo, waterL: number): number => v.elevM + headOfKPa(vesselPressureKPa(v, waterL))
+
 const Q_SMOOTH = CONFIG.sim.smoothBelowLMin / 60000
 
 /**
  * Loss of head across a link at flow q (m3/s), and its slope dh/dq. `bScale` divides the square
  * law, for a float valve part way shut.
  */
-export function linkLoss(link: Link, q: number, bScale = 1): [number, number] {
+export function linkLoss(link: Link, q: number, bScale = 1, vessel?: { info: VesselInfo; startL: number; stepS: number }): [number, number] {
+  if (link.law === 'vessel' && vessel) {
+    // Over the step the vessel takes in q x stepS litres, and its head follows (implicit Euler).
+    const { info, startL, stepS } = vessel
+    const endL = startL + q * 1000 * stepS
+    return [headOfKPa(vesselPressureKPa(info, endL)) - headOfKPa(vesselPressureKPa(info, startL)), headOfKPa(vesselSlopeKPaL(info, endL)) * 1000 * stepS]
+  }
   if (link.law === 'pipe') {
     const aq = Math.abs(q)
     const re = (4 * aq) / (Math.PI * link.boreM * NU)

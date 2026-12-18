@@ -18,6 +18,8 @@
 //   tap, shower, gardenTap, toilet   anchor at the middle of the body; `in` one square left
 //   house        a picture with no connection points. Anchor at its bottom left corner; it
 //                grows right and up, in whole squares. It does not turn.
+//   bladderTank  anchor at its one connection point, `port`, at the bottom of the vessel; the
+//                vessel stands on feet above it, 2 squares wide and 3 high. It does not turn.
 //   geyser       anchor at its middle; `in` (cold) two squares left, `out` (hot) two squares right
 //
 // Any number of pipes may end on any point: two pipes on one point are simply joined there.
@@ -49,6 +51,7 @@ export const PART_KINDS: Record<PartType, PartKind> = {
   pump: { type: 'pump', label: 'Pump', hint: 'Pushes water from its inlet to its outlet', group: 'supply', turns: true },
   autoPump: { type: 'autoPump', label: 'Pump with controller', hint: 'A pump that starts and stops itself', group: 'supply', turns: true },
   tank: { type: 'tank', label: 'Tank', hint: 'Fills from the top, feeds from the bottom', group: 'storage', turns: false },
+  bladderTank: { type: 'bladderTank', label: 'Bladder tank', hint: 'A vessel with an air cushion that holds pressure', group: 'storage', turns: false },
   geyser: { type: 'geyser', label: 'Geyser', hint: 'Cold in, hot out', group: 'storage', turns: true },
   valve: { type: 'valve', label: 'Valve', hint: 'Opens or shuts a pipe', group: 'control', turns: true },
   checkValve: { type: 'checkValve', label: 'Check valve', hint: 'Lets water through one way only', group: 'control', turns: true },
@@ -130,6 +133,8 @@ function localPoints(part: Part, gridM: number): LocalPoint[] {
     case 'gardenTap':
     case 'toilet':
       return [{ id: 'in', dx: -1, dy: 0 }]
+    case 'bladderTank':
+      return [{ id: 'port', dx: 0, dy: 0 }]
     case 'house':
       return []
     case 'geyser':
@@ -177,6 +182,12 @@ export function boundsOf(part: Part, gridM: number): { minX: number; minY: numbe
       corners = [
         [-1, -1],
         [1, 1.7],
+      ]
+      break
+    case 'bladderTank':
+      corners = [
+        [-1, 0],
+        [1, 3],
       ]
       break
     case 'house': {

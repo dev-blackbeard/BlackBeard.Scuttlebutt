@@ -27,7 +27,7 @@ export function PartIcon({ type }: { type: PartType }) {
       <svg className="setup-icon" viewBox={`${-t.halfWidth - 0.6} ${-(t.height + 0.8)} ${2 * t.halfWidth + 1.2} ${t.height + 1.4}`} aria-hidden="true">
         <g transform="scale(1,-1)">
           <g className="dg-symbol" strokeWidth={0.2}>
-            <PartSymbol part={part} gridM={CONFIG.drawing.gridM} visual={{ levelPct: 50 }} />
+            <PartSymbol part={part} gridM={CONFIG.drawing.gridM} visual={{ levelPct: 50, waterPct: 50 }} />
           </g>
         </g>
       </svg>

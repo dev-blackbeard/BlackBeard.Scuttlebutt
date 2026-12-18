@@ -9,8 +9,8 @@ import { CONFIG } from './config'
 
 export const SCHEMA_VERSION = 1
 
-export type PartType = 'mains' | 'tank' | 'pump' | 'autoPump' | 'valve' | 'checkValve' | 'stopper' | 'junction' | 'tap' | 'shower' | 'gardenTap' | 'toilet' | 'geyser' | 'house'
-export const PART_TYPES: readonly PartType[] = ['mains', 'tank', 'pump', 'autoPump', 'valve', 'checkValve', 'stopper', 'junction', 'tap', 'shower', 'gardenTap', 'toilet', 'geyser', 'house']
+export type PartType = 'mains' | 'tank' | 'pump' | 'autoPump' | 'valve' | 'checkValve' | 'stopper' | 'junction' | 'tap' | 'shower' | 'gardenTap' | 'toilet' | 'bladderTank' | 'geyser' | 'house'
+export const PART_TYPES: readonly PartType[] = ['mains', 'tank', 'pump', 'autoPump', 'valve', 'checkValve', 'stopper', 'junction', 'tap', 'shower', 'gardenTap', 'toilet', 'bladderTank', 'geyser', 'house']
 
 /** The three kinds of outlet share one set of settings. */
 export type OutletType = 'tap' | 'shower' | 'gardenTap'
@@ -70,6 +70,15 @@ export interface ToiletProps {
   /** Flow while it fills, at CONFIG.outletReferenceKPa, in litres per minute. */
   flowAtRefLMin: number
 }
+/** A pressure vessel with an air-charged bladder, teed into a pressurised line. */
+export interface BladderTankProps {
+  /** Total volume of the vessel, in litres: the air and the water together. */
+  volumeL: number
+  /** Air pressure with no water in the vessel, gauge, in kPa. */
+  prechargeKPa: number
+  /** The highest pressure the vessel is made for, gauge, in kPa. */
+  ratedKPa: number
+}
 /** A picture of a house. It has no connection points and the engine ignores it. */
 export interface HouseProps {
   widthM: number
@@ -91,6 +100,7 @@ export interface PropsByType {
   shower: OutletProps
   gardenTap: OutletProps
   toilet: ToiletProps
+  bladderTank: BladderTankProps
   geyser: GeyserProps
   house: HouseProps
 }
