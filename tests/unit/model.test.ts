@@ -147,7 +147,7 @@ describe('the second sample project and the pump with a controller', () => {
       ['out', 5, 4],
     ])
     expect(controlAtStart(pump)).toBe(true)
-    expect(pump.props).toEqual({ shutOffKPa: 450, maxFlowLMin: 70, startKPa: 150, stopDelayS: 10 })
+    expect(pump.props).toEqual({ shutOffKPa: 520, maxFlowLMin: 45, startKPa: 150, stopDelayS: 10 })
     // The controller box on top is part of what a click can pick.
     expect(boundsOf(pump, GRID).maxY).toBeGreaterThan(5)
   })
@@ -159,5 +159,13 @@ describe('the second sample project and the pump with a controller', () => {
     delete broken.parts[0].props.startKPa
     expect(() => parseDoc(broken)).toThrow(DocError)
     expect(parseDoc(JSON.parse(JSON.stringify(sampleDoc())))).toEqual(sampleDoc())
+  })
+
+  it('accepts a start pressure from 150 to 300 kPa and no other', () => {
+    const withStart = (startKPa: number) => JSON.parse(JSON.stringify({ ...blankDoc(), parts: [newPart('autoPump', 'p', 4, 4, { props: { ...CONFIG.partDefaults.autoPump, startKPa } })] }))
+    expect(() => parseDoc(withStart(150))).not.toThrow()
+    expect(() => parseDoc(withStart(300))).not.toThrow()
+    expect(() => parseDoc(withStart(149))).toThrow(DocError)
+    expect(() => parseDoc(withStart(301))).toThrow(DocError)
   })
 })

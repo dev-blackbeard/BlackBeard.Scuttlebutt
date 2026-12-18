@@ -2,8 +2,9 @@
 //
 // A controller reads the pressure at its pump's outlet and starts the pump when that falls below
 // its start pressure. While the pump runs it watches the flow: when the flow has stayed below the
-// "flow has stopped" limit for the stop delay, it stops the pump. With no water at the inlet it
-// stops the pump and says so. Its built-in check valve is the pump itself: a pump that is not
+// "flow has stopped" limit for the stop delay, it stops the pump. With no water to pump it stops
+// the pump and goes into failure: it stays stopped, even when water comes back, until someone
+// presses Reset (or switches it off and on). Its built-in check valve is the pump itself: a pump that is not
 // running passes nothing either way.
 //
 // Everything here is a decision about one instant. Time passing (the stop delay counting down) is
@@ -16,7 +17,7 @@ import { kPaOfHead, type Network } from './network'
 
 const NOISE_S = 1e-9
 
-export const freshController = (): ControllerState => ({ running: false, lowFlowS: 0, noWater: false })
+export const freshController = (): ControllerState => ({ running: false, lowFlowS: 0, failed: false })
 
 /** A copy of the controllers, with one for every pump that has one. Safe to change. */
 export function copyControllers(net: Network, from: Record<string, ControllerState> | undefined): Record<string, ControllerState> {
@@ -67,15 +68,17 @@ export function settleInstant(
         if (c.running) changed = true
         c.running = false
         c.lowFlowS = 0
-        c.noWater = false
+        c.failed = false
         continue
       }
+      // In failure it stays stopped, whatever the water or the pressure.
+      if (c.failed) continue
       const water = h.supplied[ap.inNode] === 1
       if (c.running) {
         if (!water) {
           c.running = false
           c.lowFlowS = 0
-          c.noWater = true
+          c.failed = true
           say('stopped: no water')
           changed = true
         } else if (pumpFlowLMin(h, ap.link) >= flowStoppedBelowLMin) {
@@ -86,16 +89,12 @@ export function settleInstant(
           say('stopped: no flow')
           changed = true
         }
-      } else if (!water) {
-        c.noWater = true
-      } else {
-        c.noWater = false
-        if (readPressureKPa(net, h, ap.outNode) < ap.startKPa) {
-          c.running = true
-          c.lowFlowS = 0
-          say('started by itself')
-          changed = true
-        }
+      } else if (readPressureKPa(net, h, ap.outNode) < ap.startKPa) {
+        // It starts whether or not there is water: with none, it finds out and fails (next round).
+        c.running = true
+        c.lowFlowS = 0
+        say('started by itself')
+        changed = true
       }
     }
     if (!changed) break

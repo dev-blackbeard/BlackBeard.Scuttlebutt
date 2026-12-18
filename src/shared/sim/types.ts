@@ -27,8 +27,9 @@ export interface ControllerState {
   running: boolean
   /** How long the flow has been below the "flow has stopped" limit while running, in seconds. */
   lowFlowS: number
-  /** The controller stopped the pump, or cannot start it, for lack of water. */
-  noWater: boolean
+  /** Failure: the controller stopped the pump for lack of water. It stays stopped, even when water
+   *  comes back, until it is reset or switched off and on. */
+  failed: boolean
 }
 
 /** Everything that changes while a test runs. Small on purpose: it is what the scrubber stores. */
@@ -99,10 +100,10 @@ export type PartReading =
       power: boolean
       /** The pump is running. */
       running: boolean
-      /** Powered, with water at its inlet, and not running because the pressure is high enough. */
+      /** Powered, not in failure, and not running because the pressure is high enough. */
       standingBy: boolean
-      /** Powered but not running, because no water reaches its inlet. */
-      noWater: boolean
+      /** In failure: it stopped for lack of water and waits for a reset. */
+      failed: boolean
       flowLMin: number
       /** Pressure added across the pump. */
       boostKPa: number
@@ -131,7 +132,8 @@ export type FindingCode =
   | 'pump-running-dry'
   | 'pump-recirculating'
   | 'autopump-standing-by'
-  | 'autopump-no-water'
+  | 'autopump-failed'
+  | 'autopump-weak'
   | 'autopump-off'
   | 'autopump-cycling'
   | 'outlet-no-water'
@@ -172,6 +174,8 @@ export interface Engine {
   settle(doc: ProjectDoc, state: SimState): { state: SimState; events: ControllerEvent[] }
   /** Like `advance`, and also says when a controller started or stopped a pump by itself. */
   advanceWithEvents(doc: ProjectDoc, state: SimState, seconds: number): { state: SimState; events: ControllerEvent[] }
+  /** Press the controller's Reset button. Only a controller in failure is changed; settle it afterwards. */
+  resetController(state: SimState, partId: string): SimState
   /** Flip a switch. Returns a new state; unknown or unswitchable parts leave it unchanged. */
   setControl(state: SimState, partId: string, value: boolean): SimState
   /** Set a tank's volume, for "set to empty, half or full". Clamped to the tank's capacity. */

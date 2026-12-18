@@ -120,7 +120,6 @@ export function solve(doc: ProjectDoc, rawState: SimState): Solution {
         const inN = nodeOf(part.id, 'in')
         const outN = nodeOf(part.id, 'out')
         const k = net.partLink.get(part.id)!
-        const water = h.supplied[inN] === 1
         let boostKPa = 0
         if (running && h.supplied[inN] && h.supplied[outN]) boostKPa = Math.min(part.props.shutOffKPa, kPaOfHead(h.headM[outN] - h.headM[inN]))
         if (running && h.used[k] && !h.open[k]) boostKPa = part.props.shutOffKPa
@@ -128,8 +127,8 @@ export function solve(doc: ProjectDoc, rawState: SimState): Solution {
           type: 'autoPump',
           power,
           running,
-          standingBy: power && !running && water,
-          noWater: power && !running && !water,
+          standingBy: power && !running && !state.controllers[part.id].failed,
+          failed: power && state.controllers[part.id].failed,
           flowLMin: partFlow(part.id),
           boostKPa,
           outletKPa: pressure[outN],
@@ -244,10 +243,11 @@ function findings(doc: ProjectDoc, net: Network, h: Hydraulics, s: Solution, pre
   /** What a pump with a controller is doing, in words. */
   const autoPumpFindings = (part: Part, r: Extract<PartReading, { type: 'autoPump' }>) => {
     const name = label(part)
+    let cycling = false
     if (!r.power) {
       add('autopump-off', 'note', `${name} is switched off.`, [part.id])
-    } else if (r.noWater) {
-      add('autopump-no-water', 'warning', `${name} has stopped: no water reaches it. It starts again by itself when water is back.`, [part.id])
+    } else if (r.failed) {
+      add('autopump-failed', 'warning', `${name} has stopped: no water to pump. It stays stopped until it is reset. Click it to reset.`, [part.id])
     } else if (r.standingBy) {
       const how = r.holding ? 'hold' : 'are at'
       add(
@@ -261,6 +261,7 @@ function findings(doc: ProjectDoc, net: Network, h: Hydraulics, s: Solution, pre
       const inKPa = pressure[net.nodeIndex.get(`${part.id}:in`) ?? -1] ?? 0
       const reachKPa = part.props.shutOffKPa + inKPa
       if (reachKPa <= part.props.startKPa) {
+        cycling = true
         add(
           'autopump-cycling',
           'warning',
@@ -268,6 +269,16 @@ function findings(doc: ProjectDoc, net: Network, h: Hydraulics, s: Solution, pre
           [part.id],
         )
       }
+    }
+    // Makers advise a maximum pressure well above the start pressure, even before it cycles.
+    const { minHeadroomKPa } = CONFIG.sim.controller
+    if (part.type === 'autoPump' && r.power && !cycling && part.props.shutOffKPa < part.props.startKPa + minHeadroomKPa) {
+      add(
+        'autopump-weak',
+        'warning',
+        `${name} may be too weak for its start pressure. Its maximum pressure of ${kPa(part.props.shutOffKPa)} is less than ${kPa(minHeadroomKPa)} above its start pressure of ${kPa(part.props.startKPa)}.`,
+        [part.id],
+      )
     }
   }
 

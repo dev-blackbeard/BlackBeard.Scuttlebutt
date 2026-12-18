@@ -122,7 +122,7 @@ describe('the pump with a controller, in the second sample', () => {
     const d = autoSampleDoc()
     const cut = flip(d, start(d), { mains: false, pump: false }).state
     const s = solve(d, flip(d, cut, { 'tap-kitchen': true }).state)
-    expect(reading(s)).toMatchObject({ power: false, running: false, standingBy: false, noWater: false })
+    expect(reading(s)).toMatchObject({ power: false, running: false, standingBy: false, failed: false })
     expect((s.parts['tap-kitchen'] as { flowLMin: number }).flowLMin).toBe(0)
     expect(s.findings.find((f) => f.code === 'autopump-off')?.text).toBe('Pump is switched off.')
     // Switching it off while it runs stops it at once, with nothing to say about it.
@@ -132,7 +132,7 @@ describe('the pump with a controller, in the second sample', () => {
     expect(flip(d, running, { pump: false }).events).toEqual([])
   })
 
-  it('stops for lack of water, says so, and starts again by itself when water is back', () => {
+  it('stops for lack of water and goes into failure: it stays stopped until it is reset', () => {
     const d = autoSampleDoc()
     // A nearly empty tank, mains off, a tap open: the pump runs the tank dry.
     let s = flip(d, start(d), { mains: false }).state
@@ -141,18 +141,53 @@ describe('the pump with a controller, in the second sample', () => {
     expect(s.controllers.pump.running).toBe(true)
     const r = advanceWithEvents(d, s, 120)
     expect(r.events.map((e) => e.label)).toEqual(['Pump stopped: no water'])
-    expect(r.state.controllers.pump).toMatchObject({ running: false, noWater: true })
+    expect(r.state.controllers.pump).toMatchObject({ running: false, failed: true })
     expect(r.state.tankVolumeL.tank).toBe(0)
     const dry = solve(d, r.state)
-    expect(reading(dry)).toMatchObject({ running: false, noWater: true, standingBy: false })
-    expect(dry.findings.find((f) => f.code === 'autopump-no-water')?.text).toMatch(/^Pump has stopped: no water reaches it\./)
+    expect(reading(dry)).toMatchObject({ running: false, failed: true, standingBy: false })
+    expect(dry.findings.find((f) => f.code === 'autopump-failed')?.text).toMatch(/^Pump has stopped: no water to pump\. It stays stopped until it is reset\./)
     expect(codes(dry)).not.toContain('pump-running-dry')
     // Time passes and it stays stopped.
     expect(advanceWithEvents(d, r.state, 600).events).toEqual([])
-    // Water comes back (the tank is filled): it starts again by itself.
+    // Water comes back: it stays in failure.
     const back = settle(d, setTankVolume(d, r.state, 'tank', 500))
-    expect(back.events.map((e) => e.label)).toEqual(['Pump started by itself'])
-    expect(back.state.controllers.pump).toMatchObject({ running: true, noWater: false })
+    expect(back.events).toEqual([])
+    expect(back.state.controllers.pump).toMatchObject({ running: false, failed: true })
+    expect(reading(solve(d, back.state)).failed).toBe(true)
+    expect(advanceWithEvents(d, back.state, 60).state.controllers.pump.running).toBe(false)
+  })
+
+  it('is reset by Reset: it tries again, starts if there is water, and fails again if there is none', () => {
+    const d = autoSampleDoc()
+    let s = flip(d, start(d), { mains: false }).state
+    s = setTankVolume(d, s, 'tank', 5)
+    s = advanceWithEvents(d, flip(d, s, { 'tap-kitchen': true }).state, 120).state
+    expect(s.controllers.pump.failed).toBe(true)
+    // Reset with no water: it starts and fails again at once.
+    const empty = settle(d, engine.resetController(s, 'pump'))
+    expect(empty.events.map((e) => e.label)).toEqual(['Pump started by itself', 'Pump stopped: no water'])
+    expect(empty.state.controllers.pump).toMatchObject({ running: false, failed: true })
+    // Reset with water: it runs.
+    const filled = setTankVolume(d, empty.state, 'tank', 500)
+    const ok = settle(d, engine.resetController(filled, 'pump'))
+    expect(ok.events.map((e) => e.label)).toEqual(['Pump started by itself'])
+    expect(ok.state.controllers.pump).toMatchObject({ running: true, failed: false })
+    // A Reset on a pump that is not in failure changes nothing.
+    expect(engine.resetController(ok.state, 'pump')).toBe(ok.state)
+  })
+
+  it('is cleared of failure by switching it off and on', () => {
+    const d = autoSampleDoc()
+    let s = flip(d, start(d), { mains: false }).state
+    s = setTankVolume(d, s, 'tank', 5)
+    s = advanceWithEvents(d, flip(d, s, { 'tap-kitchen': true }).state, 120).state
+    s = setTankVolume(d, s, 'tank', 500)
+    expect(s.controllers.pump.failed).toBe(true)
+    s = flip(d, s, { pump: false }).state
+    expect(s.controllers.pump.failed).toBe(false)
+    const on = flip(d, s, { pump: true })
+    expect(on.events.map((e) => e.label)).toEqual(['Pump started by itself'])
+    expect(on.state.controllers.pump.running).toBe(true)
   })
 
   it('starts at once, and sends water back into the street, with both check valves taken out', () => {
@@ -232,6 +267,32 @@ describe('a pump too weak for its start pressure', () => {
     const d = autoSampleDoc()
     const s = solve(d, flip(d, flip(d, start(d), { mains: false }).state, { 'tap-kitchen': true }).state)
     expect(codes(s)).not.toContain('autopump-cycling')
+  })
+})
+
+describe('a pump whose maximum pressure is too near its start pressure', () => {
+  const withProps = (props: object) =>
+    doc(
+      [part('tank', 'tank', 0, 0), part('autoPump', 'pump', 8, 0, props), part('tap', 'tap', 14, 0)],
+      [
+        ['tank.outlet', 'pump.in', 'thick', 3],
+        ['pump.out', 'tap.in', 'thick', 3],
+      ],
+    )
+  const weakCodes = (d: ProjectDoc) => codes(solve(d, settle(d, initialState(d)).state))
+
+  it('is warned about, even before it cycles', () => {
+    // 250 kPa is more than the 150 kPa it starts at, so it does not cycle, but it is under 100 kPa clear.
+    const d = withProps({ shutOffKPa: 240, startKPa: 150 })
+    expect(weakCodes(d)).toContain('autopump-weak')
+    expect(weakCodes(d)).not.toContain('autopump-cycling')
+    const text = solve(d, settle(d, initialState(d)).state).findings.find((f) => f.code === 'autopump-weak')?.text
+    expect(text).toBe('Pump with controller may be too weak for its start pressure. Its maximum pressure of 240 kPa is less than 100 kPa above its start pressure of 150 kPa.')
+  })
+
+  it('is not warned about when there is 100 kPa to spare, as with the defaults', () => {
+    expect(weakCodes(withProps({ shutOffKPa: 250, startKPa: 150 }))).not.toContain('autopump-weak')
+    expect(weakCodes(autoSampleDoc())).not.toContain('autopump-weak')
   })
 })
 

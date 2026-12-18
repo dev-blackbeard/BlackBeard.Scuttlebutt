@@ -16,8 +16,8 @@ export interface PartVisual {
   levelPct?: number
   /** Check valve: water is passing (true) or being held back (false). */
   passing?: boolean
-  /** Pump with controller: running, standing by, stopped for lack of water, or switched off. */
-  controller?: 'running' | 'standby' | 'no-water' | 'off'
+  /** Pump with controller: running, standing by, in failure (stopped for lack of water), or switched off. */
+  controller?: 'running' | 'standby' | 'failed' | 'off'
 }
 
 const arrowHead = (x: number, y: number, dx: number): string => `M${x - dx * 0.22},${y + 0.16} L${x},${y} L${x - dx * 0.22},${y - 0.16}`
@@ -66,21 +66,24 @@ function PumpSymbol({ visual }: { visual: PartVisual }) {
   )
 }
 
-/** A pump with its controller box on top. The light in the box tells its state at a glance. */
+/** A pump with its controller box on top. The box has three lights, like the real thing:
+ *  Power (left), Failure (middle) and On (right). */
 function AutoPumpSymbol({ visual }: { visual: PartVisual }) {
   const state = visual.controller
   const running = state === 'running'
+  const failed = state === 'failed'
   const off = state === 'off'
-  const light = running ? 'dg-light-run' : state === 'no-water' ? 'dg-light-warn' : state === 'standby' ? 'dg-light-wait' : 'dg-fill'
   return (
     <g className={off ? 'dg-dim' : undefined}>
       <path d="M-1,0 H-0.68 M0.68,0 H1" />
       <circle cx={0} cy={0} r={0.68} className={running ? 'dg-fill dg-on' : 'dg-fill'} />
       <path d="M-0.25,0.38 L0.45,0 L-0.25,-0.38 Z" className={running ? 'dg-solid' : 'dg-fill'} />
-      {/* the controller: a box on a short stem, with its light */}
+      {/* the controller: a box on a short stem, with its three lights */}
       <path d="M0,0.68 V0.85" />
-      <rect x={-0.55} y={0.85} width={1.1} height={0.78} rx={0.12} className={state === 'no-water' ? 'dg-fill dg-box-warn' : 'dg-fill'} />
-      <circle cx={0} cy={1.24} r={0.2} className={light} />
+      <rect x={-0.8} y={0.85} width={1.6} height={0.78} rx={0.12} className={failed ? 'dg-fill dg-box-warn' : 'dg-fill'} />
+      <circle cx={-0.46} cy={1.24} r={0.15} className={off ? 'dg-fill' : 'dg-solid'} />
+      <circle cx={0} cy={1.24} r={0.15} className={failed ? 'dg-light-warn' : 'dg-fill'} />
+      <circle cx={0.46} cy={1.24} r={0.15} className={running ? 'dg-light-run' : 'dg-fill'} />
       {off && <path d="M-0.5,-0.5 L0.5,0.5" className="dg-bar" />}
     </g>
   )

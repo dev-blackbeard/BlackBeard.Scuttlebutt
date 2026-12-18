@@ -382,7 +382,7 @@ async function main() {
     await page.screenshot({ path: join(dir, 'step8d.png') })
   })
 
-  await step('8e. The pump with controller can be switched off, and stopped for lack of water', async () => {
+  await step('8e. The pump with controller can be switched off; with no water it fails, stays failed, and Reset tries again', async () => {
     await goTo('setup')
     await id('setup.undo').click() // the bypass check valve comes back
     await settle(300)
@@ -397,13 +397,29 @@ async function main() {
     check(await hasFinding('autopump-off', 'switched off'), 'The strip should say it is switched off')
     await click('pump') // auto again
     await click('mains') // mains off
+    await click('tap-kitchen') // open: the pump starts
+    check(await reads('pump', 'running'), `The pump should run (reads: ${await reading('pump')})`)
     await click('tank')
     await id('test.tank.tank.menu').waitFor()
     await id('test.tank.tank.empty').click()
+    await id('test.speed.10').click()
+    await waitUntil('the pump to fail', () => reads('pump', 'Stopped: no water'))
+    check(await reads('pump', 'Click to reset'), 'The readout should say to click to reset')
+    check(await hasFinding('autopump-failed', 'It stays stopped until it is reset'), 'The strip should say it has failed')
+    check(((await marks()).at(-1)?.label ?? '') === 'Pump stopped: no water', 'The failure should be marked')
+    await page.screenshot({ path: join(dir, 'step8e-failed.png') })
+    // Water comes back: it stays failed.
+    await click('tank')
+    await id('test.tank.tank.half').click()
+    await settle(1500)
+    check(await reads('pump', 'Stopped: no water'), `It should stay failed with water back (reads: ${await reading('pump')})`)
+    // Reset: it tries again and runs.
+    await click('pump')
     await settle(300)
-    check(await reads('pump', 'no water'), `With an empty tank the pump should say no water (reads: ${await reading('pump')})`)
-    check(await hasFinding('autopump-no-water', 'no water reaches it'), 'The strip should say no water reaches it')
-    await page.screenshot({ path: join(dir, 'step8e.png') })
+    check(await reads('pump', 'running'), `Reset should start it (reads: ${await reading('pump')})`)
+    check((await marks()).some((m) => m.label === 'Pump reset' && !m.itself), 'The reset should be marked as the person\'s')
+    check(!(await hasFinding('autopump-failed')), 'The failure should be gone')
+    await id('test.speed.1').click()
   })
 
   check(problems.length === 0, 'The page raised errors: ' + problems.join(' | '))

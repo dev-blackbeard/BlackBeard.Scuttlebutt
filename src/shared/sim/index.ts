@@ -28,6 +28,13 @@ export function setControl(state: SimState, partId: string, value: boolean): Sim
   return { ...state, controls: { ...state.controls, [partId]: value } }
 }
 
+/** Press Reset on a controller that is in failure. Anything else is left as it is. */
+export function resetController(state: SimState, partId: string): SimState {
+  const c = state.controllers[partId]
+  if (!c?.failed) return state
+  return { ...state, controllers: { ...state.controllers, [partId]: { ...c, failed: false, lowFlowS: 0 } } }
+}
+
 export function setTankVolume(doc: ProjectDoc, state: SimState, partId: string, volumeL: number): SimState {
   const tank = doc.parts.find((p) => p.id === partId)
   if (!tank || tank.type !== 'tank' || !Number.isFinite(volumeL)) return state
@@ -39,4 +46,4 @@ export { advance, advanceWithEvents, settle, solve }
 export { advanceWithTotals, type WaterTotals } from './advance'
 export { createTimeline } from './timeline'
 
-export const engine: Engine = { initialState, solve, advance, advanceWithEvents, settle, setControl, setTankVolume }
+export const engine: Engine = { initialState, solve, advance, advanceWithEvents, settle, setControl, resetController, setTankVolume }

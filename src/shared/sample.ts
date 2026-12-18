@@ -101,12 +101,13 @@ export function sampleDoc(): ProjectDoc {
 
 export const AUTO_SAMPLE_NAME = 'House with automatic pump'
 export const AUTO_SAMPLE_DESCRIPTION = [
-  'The same house, with a self-starting pump.',
+  'The house with a self-starting pump.',
   'Things to try in Test:',
-  '1. Mains on, open a tap: the pump stands by and the mains feeds the house.',
-  '2. Taps closed, mains off: the pump stands by, because the bypass check valve holds the pressure in. Open a tap: it starts. Close it: it stops about 10 s later.',
-  '3. In Setup, delete the bypass and mains check valves. Mains off: the pump starts at once and water runs back into the street.',
-  '4. Undo, then delete only the bypass check valve. Mains off: the pump starts and keeps running, sending water round into its own tank. Nothing reaches the street.',
+  '1. Mains on, open a tap: the pump stands by, the mains feeds the house.',
+  '2. Taps closed, mains off: it stands by, as the bypass check valve holds the pressure. Open a tap: it starts. Close it: it stops about 10 s later.',
+  '3. In Setup, delete the bypass and mains check valves. Mains off: it starts and water runs back into the street.',
+  '4. Undo, then delete only the bypass check valve. Mains off: it keeps running, sending water round into its own tank.',
+  '5. Empty the main tank with the pump on: it stops with a failure. Click it to reset.',
 ].join('\n')
 
 /** The sample house with the pump swapped for a pump with a controller, and the pump's own check valve left out. */

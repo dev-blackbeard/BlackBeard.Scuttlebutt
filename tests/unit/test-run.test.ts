@@ -237,6 +237,35 @@ describe('the pump with a controller in the run', () => {
     expect(run.timeline.events.map((e) => e.label)).toEqual(['Pump switched off', 'Pump set to auto'])
   })
 
+  it('shows failure, and a click on it presses Reset instead of switching the power', () => {
+    const run = auto()
+    R.flip(run, 'mains', false)
+    R.flip(run, 'tank-low', true) // not a switch: ignored
+    R.setTank(run, 'tank', 'empty')
+    R.flip(run, 'tap-kitchen', true)
+    expect(run.state.controllers.pump.failed).toBe(true)
+    const v = buildView(run.doc, R.shownSolution(run), run.state, false, null)
+    expect(v.partStates.pump).toEqual({ on: false, controller: 'failed' })
+    expect(v.readouts.pump.lines).toEqual(['Stopped: no water.', 'Click to reset.'])
+    expect(run.timeline.events.at(-1)?.label).toBe('Pump stopped: no water')
+    // Click: Reset. With no water it fails again at once; the power is not touched.
+    R.flip(run, 'pump')
+    expect(run.state.controls.pump).toBe(true)
+    expect(run.timeline.events.map((e) => [e.label, e.byItself === true]).slice(-3)).toEqual([
+      ['Pump reset', false],
+      ['Pump started by itself', true],
+      ['Pump stopped: no water', true],
+    ])
+    expect(run.state.controllers.pump.failed).toBe(true)
+    // With water back, Reset starts it.
+    R.setTank(run, 'tank', 'half')
+    R.flip(run, 'pump')
+    expect(run.state.controllers.pump).toMatchObject({ running: true, failed: false })
+    // Not in failure: a click switches the power off.
+    R.flip(run, 'pump')
+    expect(run.state.controls.pump).toBe(false)
+  })
+
   it('starts the run with the first decisions already taken: no mains, so the pump starts at once', () => {
     const doc = autoSampleDoc()
     const off = { ...doc, parts: doc.parts.map((p) => (p.type === 'mains' ? { ...p, props: { ...p.props, onAtStart: false } } : p)) } as typeof doc

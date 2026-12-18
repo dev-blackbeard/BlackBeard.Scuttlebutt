@@ -126,6 +126,11 @@ export function flip(run: Run, partId: string, value?: boolean): boolean {
   if (run.viewS !== null) return false
   const part = run.doc.parts.find((p) => p.id === partId)
   if (!part || !CONTROLLABLE[part.type] || !(partId in run.state.controls)) return false
+  // A controller in failure: a click presses Reset. Power is switched in the ordinary way otherwise.
+  if (part.type === 'autoPump' && value === undefined && run.state.controllers[partId]?.failed && run.state.controls[partId]) {
+    commit(run, engine.resetController(run.state, partId), `${partLabel(part)} reset`, partId)
+    return true
+  }
   const next = value ?? !run.state.controls[partId]
   const changedState = engine.setControl(run.state, partId, next)
   if (changedState === run.state) return false
