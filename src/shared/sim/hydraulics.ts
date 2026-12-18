@@ -84,6 +84,8 @@ const SHUT_CONDUCTANCE = 1e-12
 const SHUT_BELOW_M3S = 1e-10
 /** A shut element opens when the head pushing it forward is more than this, in metres. */
 export const OPEN_ABOVE_M = 1e-7
+/** A tank this close to its capacity, as a fraction of it, has its float valve shut. */
+const FLOAT_SHUT_FRAC = 1e-9
 /** A tank with less than this fraction of its capacity in it is empty. */
 export const EMPTY_FRAC = 1e-9
 
@@ -97,6 +99,10 @@ export const controlValue = (net: Network, state: SimState, partId: string): boo
 /** How far a float valve is open at this volume: fully until the last part, then closing evenly. */
 export function floatOpening(capacityL: number, volumeL: number, floatValve: boolean): number {
   if (!floatValve) return 1
+  // A tank within rounding of full is full: the valve is shut. Without this, a hair of lost volume
+  // (1e-10 litre of rounding) leaves the valve "open" by a hair, which is a way out for the water
+  // behind it, and shut-in pressure would drain away.
+  if (capacityL - volumeL <= FLOAT_SHUT_FRAC * capacityL) return 0
   const taperL = CONFIG.sim.floatTaperFrac * capacityL
   return Math.min(1, Math.max(0, (capacityL - volumeL) / taperL))
 }
