@@ -52,6 +52,8 @@ export interface SimState {
    * whose water has since run away, have no entry.
    */
   heldHeadM: Record<string, number>
+  /** Litres each toilet's cistern still has to take in, by part id. Zero (or no entry) when it is full. */
+  cisternToGoL: Record<string, number>
 }
 
 export type PipeStatus =
@@ -117,6 +119,18 @@ export type PartReading =
   | { type: 'valve'; open: boolean; flowLMin: number }
   | { type: 'checkValve'; flowLMin: number; /** Holding back water that is pushing the wrong way. */ holding: boolean }
   | { type: 'outlet'; open: boolean; flowLMin: number; /** Pressure behind the outlet. Null with no supply. */ pressureKPa: number | null }
+  | {
+      type: 'toilet'
+      /** The cistern is refilling after a flush. */
+      filling: boolean
+      /** Litres the cistern still has to take in. Zero when it is full. */
+      toGoL: number
+      /** Flow into the cistern, litres per minute. Zero when it is full or no water reaches it. */
+      flowLMin: number
+      /** Pressure behind the toilet. Null with no supply. */
+      pressureKPa: number | null
+    }
+  | { type: 'house' }
   | { type: 'geyser'; flowLMin: number; inletPressureKPa: number | null }
   | { type: 'stopper' }
   | { type: 'junction' }
@@ -137,6 +151,7 @@ export type FindingCode =
   | 'autopump-off'
   | 'autopump-cycling'
   | 'outlet-no-water'
+  | 'toilet-waiting'
   | 'no-supply'
 
 /** One thing worth telling the person, in plain words, with the parts and pipes it is about. */
@@ -176,6 +191,8 @@ export interface Engine {
   advanceWithEvents(doc: ProjectDoc, state: SimState, seconds: number): { state: SimState; events: ControllerEvent[] }
   /** Press the controller's Reset button. Only a controller in failure is changed; settle it afterwards. */
   resetController(state: SimState, partId: string): SimState
+  /** Flush a toilet: its cistern now has its whole volume to take in. Does nothing while it is still refilling. */
+  flushToilet(doc: ProjectDoc, state: SimState, partId: string): SimState
   /** Flip a switch. Returns a new state; unknown or unswitchable parts leave it unchanged. */
   setControl(state: SimState, partId: string, value: boolean): SimState
   /** Set a tank's volume, for "set to empty, half or full". Clamped to the tank's capacity. */

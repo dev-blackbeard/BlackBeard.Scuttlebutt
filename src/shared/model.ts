@@ -9,8 +9,8 @@ import { CONFIG } from './config'
 
 export const SCHEMA_VERSION = 1
 
-export type PartType = 'mains' | 'tank' | 'pump' | 'autoPump' | 'valve' | 'checkValve' | 'stopper' | 'junction' | 'tap' | 'shower' | 'gardenTap' | 'geyser'
-export const PART_TYPES: readonly PartType[] = ['mains', 'tank', 'pump', 'autoPump', 'valve', 'checkValve', 'stopper', 'junction', 'tap', 'shower', 'gardenTap', 'geyser']
+export type PartType = 'mains' | 'tank' | 'pump' | 'autoPump' | 'valve' | 'checkValve' | 'stopper' | 'junction' | 'tap' | 'shower' | 'gardenTap' | 'toilet' | 'geyser' | 'house'
+export const PART_TYPES: readonly PartType[] = ['mains', 'tank', 'pump', 'autoPump', 'valve', 'checkValve', 'stopper', 'junction', 'tap', 'shower', 'gardenTap', 'toilet', 'geyser', 'house']
 
 /** The three kinds of outlet share one set of settings. */
 export type OutletType = 'tap' | 'shower' | 'gardenTap'
@@ -29,6 +29,8 @@ export interface TankProps {
   startLevelPct: number
   /** A float valve on the inlet shuts it when the tank is full. Without one, the tank overflows. */
   floatValve: boolean
+  /** The inlet (and its float valve) is at the top right, on the same side as the outlet. Left when false. */
+  inletRight: boolean
 }
 export interface PumpProps {
   /** Pressure the pump adds with its outlet shut, in kPa. */
@@ -61,6 +63,19 @@ export interface GeyserProps {
   /** The pressure the geyser is rated for, in kPa. Shown beside its inlet pressure. */
   ratedKPa: number
 }
+/** A toilet: a click flushes it, and the cistern then takes in its volume of water and shuts itself. */
+export interface ToiletProps {
+  /** What the cistern holds, in litres. */
+  cisternL: number
+  /** Flow while it fills, at CONFIG.outletReferenceKPa, in litres per minute. */
+  flowAtRefLMin: number
+}
+/** A picture of a house. It has no connection points and the engine ignores it. */
+export interface HouseProps {
+  widthM: number
+  /** Height of the walls in metres. The roof rises above this. */
+  heightM: number
+}
 export type NoProps = Record<string, never>
 
 export interface PropsByType {
@@ -75,7 +90,9 @@ export interface PropsByType {
   tap: OutletProps
   shower: OutletProps
   gardenTap: OutletProps
+  toilet: ToiletProps
   geyser: GeyserProps
+  house: HouseProps
 }
 
 export type Rotation = 0 | 1 | 2 | 3
@@ -164,8 +181,11 @@ export function defaultProps<T extends PartType>(type: T): PropsByType[T] {
 }
 
 export function newPart<T extends PartType>(type: T, id: string, x: number, y: number, patch: Partial<Omit<PartBase<T>, 'id' | 'type' | 'x' | 'y'>> = {}): PartOf<T> {
-  return { id, type, x, y, rot: 0, flip: false, name: '', props: defaultProps(type), ...patch } as unknown as PartOf<T>
+  return { id, type, x, y, rot: 0, flip: false, name: type === 'house' ? CONFIG.house.defaultName : '', props: defaultProps(type), ...patch } as unknown as PartOf<T>
 }
+
+/** A part that is only a picture: no connection points, and the engine ignores it. */
+export const isPicture = (part: Part): boolean => part.type === 'house'
 
 export const isOutlet = (part: Part): part is PartOf<OutletType> => (OUTLET_TYPES as readonly string[]).includes(part.type)
 

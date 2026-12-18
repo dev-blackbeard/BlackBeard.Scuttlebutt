@@ -45,7 +45,7 @@ export function sampleDoc(): ProjectDoc {
     newPart('junction', 'j-low', 30, 1),
     newPart('gardenTap', 'garden', 32, 1, { name: 'Garden tap' }),
     newPart('valve', 'v-transfer', 33, -2, { name: 'Transfer valve', props: { openAtStart: false } }),
-    newPart('tank', 'tank-low', 40, -12, { name: 'Lower tank', props: { capacityL: 1000, heightM: 1.25, startLevelPct: 10, floatValve: true } }),
+    newPart('tank', 'tank-low', 40, -12, { name: 'Lower tank', props: { capacityL: 1000, heightM: 1.25, startLevelPct: 10, floatValve: true, inletRight: false } }),
     newPart('stopper', 'stopper', 44, -12),
     newPart('junction', 'j-cold', 52, 4),
     newPart('geyser', 'geyser', 58, 12, { name: 'Geyser' }),

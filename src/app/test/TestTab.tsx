@@ -120,6 +120,9 @@ export function TestTab({ doc }: TestTabProps) {
             if (part.type === 'tank') {
               const box = stage.current?.getBoundingClientRect()
               setMenu({ partId: id, x: e.clientX - (box?.left ?? 0), y: e.clientY - (box?.top ?? 0) })
+            } else if (part.type === 'toilet') {
+              setMenu(null)
+              act(() => R.flush(run, id))
             } else {
               setMenu(null)
               act(() => R.flip(run, id))
@@ -164,7 +167,7 @@ export function TestTab({ doc }: TestTabProps) {
           ))}
         </ul>
         <p className="test-hint muted" data-control-id="test.hint">
-          Click the mains, pumps, valves and taps to switch them. A pump with a controller switches between auto and off; if it has stopped for lack of water, a click presses Reset. Click a tank to set its level.
+          Click the mains, pumps, valves and taps to switch them. A pump with a controller switches between auto and off; if it has stopped for lack of water, a click presses Reset. Click a toilet to flush it. Click a tank to set its level.
         </p>
       </div>
       <Findings

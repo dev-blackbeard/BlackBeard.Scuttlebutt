@@ -149,6 +149,14 @@ export function solve(doc: ProjectDoc, rawState: SimState): Solution {
       case 'gardenTap':
         parts[part.id] = { type: 'outlet', open: controlValue(net, state, part.id), flowLMin: partFlow(part.id), pressureKPa: pressureOf(part.id, 'in') }
         break
+      case 'toilet': {
+        const toGoL = Math.max(0, state.cisternToGoL?.[part.id] ?? 0)
+        parts[part.id] = { type: 'toilet', filling: toGoL > 0, toGoL, flowLMin: partFlow(part.id), pressureKPa: pressureOf(part.id, 'in') }
+        break
+      }
+      case 'house':
+        parts[part.id] = { type: 'house' }
+        break
       case 'geyser':
         parts[part.id] = { type: 'geyser', flowLMin: partFlow(part.id), inletPressureKPa: pressureOf(part.id, 'in') }
         break
@@ -239,6 +247,7 @@ function findings(doc: ProjectDoc, net: Network, h: Hydraulics, s: Solution, pre
     out.push({ code, level, text, partIds, pipeIds })
   const label = (part: Part) => partLabel(part)
   const kPa = (v: number) => `${Math.round(v)} kPa`
+  const litres = (v: number) => `${(Math.round(v * 10) / 10).toString()} L`
 
   /** What a pump with a controller is doing, in words. */
   const autoPumpFindings = (part: Part, r: Extract<PartReading, { type: 'autoPump' }>) => {
@@ -307,6 +316,9 @@ function findings(doc: ProjectDoc, net: Network, h: Hydraulics, s: Solution, pre
   }
   for (const part of doc.parts) {
     const r = s.parts[part.id]
+    if (r?.type === 'toilet' && r.filling && r.flowLMin < STILL) {
+      add('toilet-waiting', 'warning', `${label(part)} is waiting for water: its cistern still has ${litres(r.toGoL)} to fill.`, [part.id])
+    }
     if (r?.type === 'outlet' && r.open && r.flowLMin < STILL) add('outlet-no-water', 'warning', `${label(part)} has no water.`, [part.id])
   }
   for (const part of doc.parts) {

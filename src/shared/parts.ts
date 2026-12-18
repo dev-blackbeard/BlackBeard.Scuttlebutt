@@ -6,7 +6,8 @@
 //
 //   mains        anchor at its middle; `out` one square to the right
 //   tank         anchor at the middle of its base; `inlet` at the top left corner, `outlet` at
-//                the bottom right corner. Mirroring swaps the sides. A tank does not turn.
+//                the bottom right corner. With the tank setting "inlet on the right" the inlet is
+//                at the top right corner. Mirroring swaps the sides. A tank does not turn.
 //   pump, autoPump  anchor at its middle; `in` one square left, `out` one square right
 //                (an autoPump is drawn with its controller box on top)
 //   valve        anchor at its middle; `a` one square left, `b` one square right
@@ -14,18 +15,22 @@
 //                Water passes from `in` to `out` only.
 //   stopper      anchor at its one point, `a`
 //   junction     anchor at its one point, `j`. Any number of pipes may meet there.
-//   tap, shower, gardenTap   anchor at the middle of the body; `in` one square left
+//   tap, shower, gardenTap, toilet   anchor at the middle of the body; `in` one square left
+//   house        a picture with no connection points. Anchor at its bottom left corner; it
+//                grows right and up, in whole squares. It does not turn.
 //   geyser       anchor at its middle; `in` (cold) two squares left, `out` (hot) two squares right
 //
 // Any number of pipes may end on any point: two pipes on one point are simply joined there.
+import { CONFIG } from './config'
 import type { GridPoint, Part, PartOf, PartType, Pipe, PortRef, ProjectDoc } from './model'
 
-export type PartGroup = 'supply' | 'storage' | 'control' | 'outlets'
+export type PartGroup = 'supply' | 'storage' | 'control' | 'outlets' | 'layout'
 export const PART_GROUPS: { id: PartGroup; label: string }[] = [
   { id: 'supply', label: 'Supply' },
   { id: 'storage', label: 'Storage' },
   { id: 'control', label: 'Valves and fittings' },
   { id: 'outlets', label: 'In the house' },
+  { id: 'layout', label: 'Layout' },
 ]
 
 export interface PartKind {
@@ -52,6 +57,8 @@ export const PART_KINDS: Record<PartType, PartKind> = {
   tap: { type: 'tap', label: 'Tap', hint: 'A tap in the house', group: 'outlets', turns: true },
   shower: { type: 'shower', label: 'Shower', hint: 'A shower head', group: 'outlets', turns: true },
   gardenTap: { type: 'gardenTap', label: 'Garden tap', hint: 'An outside tap or drain point', group: 'outlets', turns: true },
+  toilet: { type: 'toilet', label: 'Toilet', hint: 'A click flushes it; the cistern then refills', group: 'outlets', turns: true },
+  house: { type: 'house', label: 'House outline', hint: 'A picture of a house to group parts in', group: 'layout', turns: false },
 }
 
 export const partLabel = (part: Part): string => part.name.trim() || PART_KINDS[part.type].label
@@ -76,6 +83,15 @@ export function tankGeometry(tank: PartOf<'tank'>, gridM: number): { baseM: numb
   return { baseM, topM: baseM + tank.props.heightM, areaM2: tank.props.capacityL / 1000 / tank.props.heightM }
 }
 
+/** A house outline's size in whole grid squares: the walls, and the roof above them. */
+export function houseSquares(house: PartOf<'house'>, gridM: number): { widthSq: number; heightSq: number; roofSq: number } {
+  return {
+    widthSq: Math.max(1, Math.round(house.props.widthM / gridM)),
+    heightSq: Math.max(1, Math.round(house.props.heightM / gridM)),
+    roofSq: Math.max(1, Math.round(CONFIG.house.roofRiseM / gridM)),
+  }
+}
+
 interface LocalPoint {
   id: string
   dx: number
@@ -89,7 +105,7 @@ function localPoints(part: Part, gridM: number): LocalPoint[] {
     case 'tank': {
       const { halfWidth, height } = tankSquares(part, gridM)
       return [
-        { id: 'inlet', dx: -halfWidth, dy: height },
+        { id: 'inlet', dx: part.props.inletRight === true ? halfWidth : -halfWidth, dy: height },
         { id: 'outlet', dx: halfWidth, dy: 0 },
       ]
     }
@@ -112,7 +128,10 @@ function localPoints(part: Part, gridM: number): LocalPoint[] {
     case 'tap':
     case 'shower':
     case 'gardenTap':
+    case 'toilet':
       return [{ id: 'in', dx: -1, dy: 0 }]
+    case 'house':
+      return []
     case 'geyser':
       return [
         { id: 'in', dx: -2, dy: 0 },
@@ -123,7 +142,8 @@ function localPoints(part: Part, gridM: number): LocalPoint[] {
 
 /** Mirror, then turn anticlockwise by quarter turns. y runs up. */
 function place(part: Part, dx: number, dy: number): GridPoint {
-  let x = part.flip ? -dx : dx
+  // A house is a picture: mirroring it would swap its sides about its corner, so it ignores that.
+  let x = part.flip && part.type !== 'house' ? -dx : dx
   let y = dy
   const turns = PART_KINDS[part.type].turns ? part.rot : 0
   for (let i = 0; i < turns; i++) [x, y] = [-y, x]
@@ -159,6 +179,14 @@ export function boundsOf(part: Part, gridM: number): { minX: number; minY: numbe
         [1, 1.7],
       ]
       break
+    case 'house': {
+      const { widthSq, heightSq, roofSq } = houseSquares(part, gridM)
+      corners = [
+        [0, 0],
+        [widthSq, heightSq + roofSq],
+      ]
+      break
+    }
     case 'geyser':
       corners = [
         [-2, -1],

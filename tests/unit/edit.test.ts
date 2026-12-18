@@ -54,7 +54,7 @@ describe('adding and moving parts', () => {
     const part = doc.parts[0]
     expect(part.id).toBe(id)
     expect([part.x, part.y]).toEqual([3, 8])
-    expect(part.props).toEqual({ capacityL: 2500, heightM: 1.75, startLevelPct: 50, floatValve: true })
+    expect(part.props).toEqual({ capacityL: 2500, heightM: 1.75, startLevelPct: 50, floatValve: true, inletRight: false })
     ok(doc)
   })
 

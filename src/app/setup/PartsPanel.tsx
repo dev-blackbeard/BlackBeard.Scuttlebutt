@@ -9,6 +9,16 @@ import { ICON_BOX, PartSymbol } from '../diagram/symbols'
 
 export function PartIcon({ type }: { type: PartType }) {
   const part = newPart(type, 'icon', 0, 0)
+  if (type === 'house') {
+    // The real outline is far too big for the panel: a small house in the same style.
+    return (
+      <svg className="setup-icon" viewBox="-0.3 -3.2 4.6 3.4" aria-hidden="true">
+        <g className="dg-symbol" strokeWidth={0.16}>
+          <path d="M0,0 V-1.8 L2,-3 L4,-1.8 V0 Z" className="dg-house" />
+        </g>
+      </svg>
+    )
+  }
   let [x, y, w, h] = ICON_BOX[type]
   if (type === 'tank') {
     const t = tankSquares(part as ReturnType<typeof newPart<'tank'>>, CONFIG.drawing.gridM)

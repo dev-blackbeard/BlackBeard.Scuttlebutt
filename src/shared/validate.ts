@@ -25,23 +25,33 @@ function readId(v: unknown, what: string): string {
   return v
 }
 
+/** Settings added after version 1 was first stored: a document without them gets the default. */
+const ADDED_LATER = new Set(['inletRight'])
+
 /** Each setting must be of the same kind as its default, and inside a sane range. */
 function readProps(type: PartType, raw: unknown, where: string): Part['props'] {
   const defaults = defaultProps(type) as Record<string, number | boolean>
   if (!isObject(raw)) fail(`${where} has no settings.`)
   const out: Record<string, number | boolean> = {}
   for (const [key, standard] of Object.entries(defaults)) {
-    const given = raw[key]
+    const given = raw[key] === undefined && ADDED_LATER.has(key) ? standard : raw[key]
     if (typeof standard === 'boolean') {
       if (typeof given !== 'boolean') fail(`${where}: ${key} must be true or false.`)
       out[key] = given
     } else {
-      const [min, max] =
-        key === 'startLevelPct' ? [0, 100] : key === 'startKPa' ? [CONFIG.sim.controller.startKPaMin, CONFIG.sim.controller.startKPaMax] : [1e-6, 1e7]
+      const [min, max] = propRange(type, key)
       out[key] = readNumber(given, `${where}: ${key}`, min, max)
     }
   }
   return out as unknown as Part['props']
+}
+
+export function propRange(type: PartType, key: string): [number, number] {
+  const house = CONFIG.house
+  if (key === 'startLevelPct') return [0, 100]
+  if (key === 'startKPa') return [CONFIG.sim.controller.startKPaMin, CONFIG.sim.controller.startKPaMax]
+  if (type === 'house') return key === 'widthM' ? [house.widthMinM, house.widthMaxM] : [house.heightMinM, house.heightMaxM]
+  return [1e-6, 1e7]
 }
 
 function readPart(raw: unknown, index: number): Part {

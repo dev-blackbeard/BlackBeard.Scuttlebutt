@@ -61,6 +61,8 @@ export interface Link {
   tank: number
   /** A pump whose controller decides whether it runs. */
   auto: boolean
+  /** An outlet that is a toilet cistern: open only while it is refilling. */
+  cistern: boolean
 }
 
 export interface NodeInfo {
@@ -101,6 +103,13 @@ export interface AutoPumpInfo {
   stopDelayS: number
 }
 
+export interface CisternInfo {
+  partId: string
+  volumeL: number
+  /** Index of the toilet's outlet link. */
+  link: number
+}
+
 export interface Network {
   doc: ProjectDoc
   nodes: NodeInfo[]
@@ -111,6 +120,7 @@ export interface Network {
   tanks: TankInfo[]
   mains: MainsInfo[]
   autoPumps: AutoPumpInfo[]
+  cisterns: CisternInfo[]
   partById: Map<string, Part>
   /** Link index of each part's own link (valve, check valve, pump, geyser, outlet). */
   partLink: Map<string, number>
@@ -158,7 +168,7 @@ export function compile(doc: ProjectDoc): Network {
   const fittingBore = (partId: string) => boreOfPart.get(partId) ?? doc.pipeSizes.thick.boreMm / 1000
 
   const links: Link[] = []
-  const blank = { lengthM: 0, boreM: 0, lam: 0, c: 0, b: 0, h0: 0, r: 0, tank: -1, auto: false }
+  const blank = { lengthM: 0, boreM: 0, lam: 0, c: 0, b: 0, h0: 0, r: 0, tank: -1, auto: false, cistern: false }
   const brokenPipes: string[] = []
   for (const pipe of doc.pipes) {
     const from = node(pipe.a.partId, pipe.a.portId)
@@ -189,6 +199,7 @@ export function compile(doc: ProjectDoc): Network {
   const tanks: TankInfo[] = []
   const mains: MainsInfo[] = []
   const autoPumps: AutoPumpInfo[] = []
+  const cisterns: CisternInfo[] = []
   const partLink = new Map<string, number>()
   const k = CONFIG.sim.lossK
   const addPartLink = (part: Part, kind: LinkKind, fromPort: string, toPort: string | null, law: LinkLaw, extra: Partial<Link>) => {
@@ -236,6 +247,12 @@ export function compile(doc: ProjectDoc): Network {
       case 'gardenTap':
         partLink.set(part.id, addPartLink(part, 'outlet', 'in', null, 'square', { b: outletB(part.props.flowAtRefLMin) }))
         break
+      case 'toilet': {
+        const link = addPartLink(part, 'outlet', 'in', null, 'square', { b: outletB(part.props.flowAtRefLMin), cistern: true })
+        partLink.set(part.id, link)
+        cisterns.push({ partId: part.id, volumeL: part.props.cisternL, link })
+        break
+      }
       case 'mains': {
         const offLink = addPartLink(part, 'mainsOff', 'out', null, 'square', { b: squareB(k.openEnd, bore) })
         mains.push({ partId: part.id, node: node(part.id, 'out'), pressureKPa: part.props.pressureKPa, offLink })
@@ -272,7 +289,7 @@ export function compile(doc: ProjectDoc): Network {
     linksAt[link.from].push(i)
     if (link.to >= 0) linksAt[link.to].push(i)
   })
-  return { doc, nodes, nodeIndex, links, linksAt, tanks, mains, autoPumps, partById, partLink, brokenPipes }
+  return { doc, nodes, nodeIndex, links, linksAt, tanks, mains, autoPumps, cisterns, partById, partLink, brokenPipes }
 }
 
 // ------------------------------------------------------------------------------- friction factor

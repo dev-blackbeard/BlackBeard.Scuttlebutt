@@ -24,6 +24,7 @@ export const FIELDS: { [T in PartType]: FieldSpec[] } = {
     num('heightM', 'Height', 'm'),
     num('startLevelPct', 'Level when the test starts', '%', { min: 0, max: 100 }),
     check('floatValve', 'Float valve on the inlet'),
+    check('inletRight', 'Inlet on the right (the same side as the outlet)'),
   ],
   pump: [num('shutOffKPa', 'Shut-off pressure', 'kPa'), num('maxFlowLMin', 'Flow with the outlet open', 'L/min'), check('onAtStart', 'On when the test starts')],
   autoPump: [
@@ -39,6 +40,11 @@ export const FIELDS: { [T in PartType]: FieldSpec[] } = {
   tap: outlet(),
   shower: outlet(),
   gardenTap: outlet(),
+  toilet: [num('cisternL', 'Cistern volume', 'L'), num('flowAtRefLMin', `Fill flow at ${CONFIG.outletReferenceKPa} kPa`, 'L/min')],
+  house: [
+    num('widthM', 'Width', 'm', { min: CONFIG.house.widthMinM, max: CONFIG.house.widthMaxM }),
+    num('heightM', 'Height of the walls', 'm', { min: CONFIG.house.heightMinM, max: CONFIG.house.heightMaxM }),
+  ],
   geyser: [num('volumeL', 'Volume', 'L'), num('ratedKPa', 'Rated pressure', 'kPa')],
 }
 

@@ -51,6 +51,18 @@ export const CONFIG = {
     maxProjects: 200,
   },
 
+  /** The house outline: a picture only. Sizes in metres, whole grid squares once drawn. */
+  house: {
+    /** What a new house outline is called. */
+    defaultName: 'House',
+    widthMinM: 2,
+    widthMaxM: 60,
+    heightMinM: 2,
+    heightMaxM: 20,
+    /** How far the roof rises above the walls. */
+    roofRiseM: 1.5,
+  },
+
   /** The drawing. One grid square is `gridM` metres, both across and up. */
   drawing: {
     gridM: 0.25,
@@ -78,6 +90,9 @@ export const CONFIG = {
     dragStartPx: 4,
     /** Text on the drawing, in pixels on the screen. It does not shrink when zoomed out. */
     labelFontPx: 12,
+    /** A name stands this far from the side of its part, and this far clear of a pipe, in squares. */
+    nameGapSquares: 0.3,
+    nameClearSquares: 0.1,
     lengthFontPx: 11,
     /** Pipe lengths are hidden when the drawing is zoomed out further than this. */
     lengthsMinZoom: 0.3,
@@ -100,7 +115,7 @@ export const CONFIG = {
   /** What a part is given when it is dropped onto the drawing. */
   partDefaults: {
     mains: { pressureKPa: 400, onAtStart: true },
-    tank: { capacityL: 2500, heightM: 1.75, startLevelPct: 50, floatValve: true },
+    tank: { capacityL: 2500, heightM: 1.75, startLevelPct: 50, floatValve: true, inletRight: false },
     pump: { shutOffKPa: 450, maxFlowLMin: 70, onAtStart: false },
     autoPump: { shutOffKPa: 520, maxFlowLMin: 45, startKPa: 150, stopDelayS: 10 },
     valve: { openAtStart: true },
@@ -110,7 +125,9 @@ export const CONFIG = {
     tap: { flowAtRefLMin: 12, openAtStart: false },
     shower: { flowAtRefLMin: 9, openAtStart: false },
     gardenTap: { flowAtRefLMin: 18, openAtStart: false },
+    toilet: { cisternL: 6, flowAtRefLMin: 6 },
     geyser: { volumeL: 150, ratedKPa: 400 },
+    house: { widthM: 10, heightM: 5 },
   },
   /** A tap's "flow when fully open" is quoted at this pressure. */
   outletReferenceKPa: 300,
