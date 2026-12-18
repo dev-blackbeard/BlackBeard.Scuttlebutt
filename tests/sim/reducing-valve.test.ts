@@ -28,7 +28,6 @@ const vessel = (s: Solution, id = 'vessel') => {
   return r
 }
 const flowOf = (s: Solution, id: string) => (s.parts[id] as { flowLMin: number }).flowLMin
-const START_KPA = CONFIG.partDefaults.autoPump.startKPa
 const MAINS_KPA = 375
 const SET_KPA = 300
 const start = (d: ProjectDoc) => settle(d, initialState(d)).state
