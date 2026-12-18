@@ -12,6 +12,7 @@
 import { CONFIG } from '../config'
 import { controlAtStart, type ProjectDoc } from '../model'
 import type { SimState } from './types'
+import { addDiagonal, addOff, profileFor, solveProfile } from './linear'
 import { compiled, headOfKPa, linkLoss, type Network } from './network'
 
 /** Everything the solver found for one state. Flows in m3/s, heads in metres above the ground. */
@@ -24,7 +25,7 @@ export interface Hydraulics {
   /** Per node: head in metres, NaN where there is no supply. */
   headM: Float64Array
   /** Per link: flow in m3/s, positive from `from` to `to`. Zero for links not in use. */
-  q: Float64Array
+  qM3S: Float64Array
   /** Per link: 1 when it takes part (switched on, both ends supplied). */
   used: Uint8Array
   /** Per link: 0 when a one-way element is shut. */
@@ -185,7 +186,13 @@ export function solveHydraulics(net: Network, state: SimState): Hydraulics {
 
   const H = new Float64Array(nN)
   for (let i = 0; i < nN; i++) H[i] = fixedHead[i]
-  const A = new Float64Array(n * n)
+  const pairs: number[] = []
+  for (const k of usedList) {
+    const mi = index[links[k].from]
+    const mj = links[k].to >= 0 ? index[links[k].to] : -1
+    if (mi >= 0 && mj >= 0) pairs.push(mi, mj)
+  }
+  const A = profileFor(n, pairs)
   const rhs = new Float64Array(n)
   const P = new Float64Array(nL)
   const C = new Float64Array(nL)
@@ -195,7 +202,7 @@ export function solveHydraulics(net: Network, state: SimState): Hydraulics {
 
   for (let round = 0; round < CONFIG.sim.maxStatusRounds; round++) {
     for (let iter = 0; iter < CONFIG.sim.maxIterations; iter++) {
-      A.fill(0)
+      A.values.fill(0)
       rhs.fill(0)
       for (const k of usedList) {
         const link = links[k]
@@ -216,19 +223,18 @@ export function solveHydraulics(net: Network, state: SimState): Hydraulics {
         const mi = index[i]
         const mj = j >= 0 ? index[j] : -1
         if (mi >= 0) {
-          A[mi * n + mi] += p
+          addDiagonal(A, mi, p)
           rhs[mi] -= c
-          if (mj >= 0) A[mi * n + mj] -= p
+          if (mj >= 0) addOff(A, mi, mj, -p)
           else rhs[mi] += p * headAt(k, j)
         }
         if (mj >= 0) {
-          A[mj * n + mj] += p
+          addDiagonal(A, mj, p)
           rhs[mj] += c
-          if (mi >= 0) A[mj * n + mi] -= p
-          else rhs[mj] += p * H[i]
+          if (mi < 0) rhs[mj] += p * H[i]
         }
       }
-      if (n > 0) choleskySolve(A, rhs, n)
+      if (n > 0) solveProfile(A, rhs)
       for (let i = 0; i < nN; i++) if (index[i] >= 0) H[i] = rhs[index[i]]
       let change = 0
       for (const k of usedList) {
@@ -292,36 +298,7 @@ export function solveHydraulics(net: Network, state: SimState): Hydraulics {
     mainsQ[i] = Number.isNaN(fixedHead[m.node]) ? -(used[m.offLink] ? q[m.offLink] : 0) : outOf(m.node)
   })
 
-  return { net, supplied, held, headM: H, q, used, open, sinkHeadM, tankInQ, tankOutQ, floatOpen, empty, mainsQ }
+  return { net, supplied, held, headM: H, qM3S: q, used, open, sinkHeadM, tankInQ, tankOutQ, floatOpen, empty, mainsQ }
 }
 
 export const hydraulicsFor = (doc: ProjectDoc, state: SimState): Hydraulics => solveHydraulics(compiled(doc), state)
-
-/** Solve A x = b in place for a symmetric positive definite A (n by n, row major). x is left in b. */
-function choleskySolve(A: Float64Array, b: Float64Array, n: number): void {
-  for (let j = 0; j < n; j++) {
-    const jn = j * n
-    let d = A[jn + j]
-    for (let k = 0; k < j; k++) d -= A[jn + k] * A[jn + k]
-    // A tiny or negative pivot can only come from rounding on a node joined by shut links alone.
-    d = Math.sqrt(Math.max(d, 1e-300))
-    A[jn + j] = d
-    for (let i = j + 1; i < n; i++) {
-      const in_ = i * n
-      let s = A[in_ + j]
-      for (let k = 0; k < j; k++) s -= A[in_ + k] * A[jn + k]
-      A[in_ + j] = s / d
-    }
-  }
-  for (let i = 0; i < n; i++) {
-    const in_ = i * n
-    let s = b[i]
-    for (let k = 0; k < i; k++) s -= A[in_ + k] * b[k]
-    b[i] = s / A[in_ + i]
-  }
-  for (let i = n - 1; i >= 0; i--) {
-    let s = b[i]
-    for (let k = i + 1; k < n; k++) s -= A[k * n + i] * b[k]
-    b[i] = s / A[i * n + i]
-  }
-}

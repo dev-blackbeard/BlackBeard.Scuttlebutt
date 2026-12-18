@@ -29,7 +29,7 @@ export function solve(doc: ProjectDoc, state: SimState): Solution {
     if (!h.supplied[i]) return null
     const p = kPaOfHead(h.headM[i] - node.elevM)
     if (p >= ABOVE_WATER_KPA) return Math.max(0, p)
-    const moving = net.linksAt[i].some((k) => h.used[k] && Math.abs(toLMin(h.q[k])) >= STILL)
+    const moving = net.linksAt[i].some((k) => h.used[k] && Math.abs(toLMin(h.qM3S[k])) >= STILL)
     return moving ? 0 : null
   })
   const pressuresKPa: PortPressures = {}
@@ -39,7 +39,7 @@ export function solve(doc: ProjectDoc, state: SimState): Solution {
   for (const id of net.brokenPipes) pipes[id] = { flowLMin: 0, velocityMS: 0, status: 'no-supply' }
   links.forEach((link, k) => {
     if (link.kind !== 'pipe') return
-    const flowLMin = toLMin(h.q[k])
+    const flowLMin = toLMin(h.qM3S[k])
     const area = (Math.PI * link.boreM * link.boreM) / 4
     const reached = pressure[link.from] !== null || pressure[link.to] !== null
     const status = !reached ? 'no-supply' : Math.abs(flowLMin) >= STILL ? 'flowing' : 'still'
@@ -56,7 +56,7 @@ export function solve(doc: ProjectDoc, state: SimState): Solution {
   }
   const partFlow = (partId: string) => {
     const k = net.partLink.get(partId)
-    return k === undefined || !h.used[k] ? 0 : toLMin(h.q[k])
+    return k === undefined || !h.used[k] ? 0 : toLMin(h.qM3S[k])
   }
 
   for (const part of doc.parts) {
@@ -137,16 +137,16 @@ function isHolding(net: Network, h: Hydraulics, partId: string): boolean {
   const link = net.links[k]
   const out = link.to
   if (out < 0 || !h.supplied[out] || h.headM[out] <= net.nodes[out].elevM) return false
-  if (h.used[k] && h.open[k] && h.q[k] > 0) return false
+  if (h.used[k] && h.open[k] && h.qM3S[k] > 0) return false
   return !h.supplied[link.from] || h.headM[out] - h.headM[link.from] > OPEN_ABOVE_M
 }
 
 /** The tanks a pump draws from, and whether what it delivers goes back into one of them. */
 function recirculation(net: Network, h: Hydraulics, pumpId: string): { tank: number; flowLMin: number } | null {
   const k = net.partLink.get(pumpId)
-  if (k === undefined || !h.used[k] || toLMin(h.q[k]) < STILL) return null
+  if (k === undefined || !h.used[k] || toLMin(h.qM3S[k]) < STILL) return null
   const { links } = net
-  const moving = (j: number) => h.used[j] && Math.abs(toLMin(h.q[j])) >= STILL
+  const moving = (j: number) => h.used[j] && Math.abs(toLMin(h.qM3S[j])) >= STILL
   // Follow the water upstream from the pump's inlet to the tanks it comes out of.
   const drawsFrom = new Set<number>()
   const seenUp = new Set<number>([links[k].from])
@@ -160,8 +160,8 @@ function recirculation(net: Network, h: Hydraulics, pumpId: string): { tank: num
     for (const j of net.linksAt[n]) {
       if (!moving(j) || j === k) continue
       const link = links[j]
-      const from = h.q[j] > 0 ? link.from : link.to
-      const to = h.q[j] > 0 ? link.to : link.from
+      const from = h.qM3S[j] > 0 ? link.from : link.to
+      const to = h.qM3S[j] > 0 ? link.to : link.from
       if (to === n && from >= 0 && !seenUp.has(from)) {
         seenUp.add(from)
         up.push(from)
@@ -183,8 +183,8 @@ function recirculation(net: Network, h: Hydraulics, pumpId: string): { tank: num
     for (const j of net.linksAt[n]) {
       if (!moving(j) || j === k) continue
       const link = links[j]
-      const from = h.q[j] > 0 ? link.from : link.to
-      const to = h.q[j] > 0 ? link.to : link.from
+      const from = h.qM3S[j] > 0 ? link.from : link.to
+      const to = h.qM3S[j] > 0 ? link.to : link.from
       if (from === n && to >= 0 && !seen.has(to)) {
         seen.add(to)
         down.push(to)

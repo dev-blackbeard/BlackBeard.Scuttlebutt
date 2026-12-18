@@ -58,7 +58,7 @@ function rates(net: Network, state: SimState, volumes: Float64Array): Rates {
   }
   let outlets = 0
   net.links.forEach((link, k) => {
-    if (link.kind === 'outlet' && h.used[k]) outlets += h.q[k] * 1000
+    if (link.kind === 'outlet' && h.used[k]) outlets += h.qM3S[k] * 1000
   })
   return { dV, mainsIn, mainsBack, outlets, overflow }
 }
