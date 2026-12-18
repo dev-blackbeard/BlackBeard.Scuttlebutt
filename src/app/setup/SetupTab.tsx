@@ -316,7 +316,7 @@ function Editor({ doc, onChange, undo, redo, canUndo, canRedo }: SetupTabProps) 
           <button type="button" disabled={!selPart || selPart.type === 'house'} data-control-id="setup.mirror" title="Mirror left to right (F)" onClick={mirror}>
             Mirror
           </button>
-          {selPart?.type === 'checkValve' && (
+          {(selPart?.type === 'checkValve' || selPart?.type === 'reducingValve') && (
             <button type="button" data-control-id="setup.reverse" title="Make water pass the other way" onClick={reverse}>
               Reverse
             </button>

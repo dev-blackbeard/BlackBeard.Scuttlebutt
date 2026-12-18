@@ -144,6 +144,19 @@ export function solve(doc: ProjectDoc, rawState: SimState): Solution {
       case 'checkValve':
         parts[part.id] = { type: 'checkValve', flowLMin: partFlow(part.id), holding: isHolding(net, h, part.id) }
         break
+      case 'reducingValve': {
+        const k = net.partLink.get(part.id)!
+        const code = h.prvState[k]
+        parts[part.id] = {
+          type: 'reducingValve',
+          state: code === 2 ? 'reducing' : code === 1 ? 'open' : 'shut',
+          flowLMin: partFlow(part.id),
+          beforeKPa: pressureOf(part.id, 'in'),
+          afterKPa: pressureOf(part.id, 'out'),
+          setKPa: part.props.setKPa,
+        }
+        break
+      }
       case 'tap':
       case 'shower':
       case 'gardenTap':
@@ -396,6 +409,16 @@ function findings(doc: ProjectDoc, net: Network, h: Hydraulics, s: Solution, pre
       add('tank-full', 'note', r.floatShut ? `${name} is full and its float valve has shut.` : `${name} is full.`, [part.id])
     } else if (r.volumeL <= 0) {
       add('tank-empty', 'warning', `${name} is empty.`, [part.id])
+    }
+  }
+  for (const part of doc.parts) {
+    const r = s.parts[part.id]
+    if (r?.type !== 'reducingValve') continue
+    const name = label(part)
+    if (r.state === 'reducing') {
+      add('reducing-valve-holding', 'note', `${name} is holding the pipes after it at ${kPa(r.setKPa)}; ${r.beforeKPa === null ? 'no pressure' : kPa(r.beforeKPa)} before it.`, [part.id])
+    } else if (r.state === 'shut' && r.afterKPa !== null && r.afterKPa >= r.setKPa) {
+      add('reducing-valve-shut', 'note', `${name} is shut: the pressure after it, ${kPa(r.afterKPa)}, is already above its setting of ${kPa(r.setKPa)}.`, [part.id])
     }
   }
   for (const part of doc.parts) {

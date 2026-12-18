@@ -13,6 +13,7 @@
 //   valve        anchor at its middle; `a` one square left, `b` one square right
 //   checkValve   anchor at its middle; `in` one square left, `out` one square right.
 //                Water passes from `in` to `out` only.
+//   reducingValve  the same points as a check valve.
 //   stopper      anchor at its one point, `a`
 //   junction     anchor at its one point, `j`. Any number of pipes may meet there.
 //   tap, shower, gardenTap, toilet   anchor at the middle of the body; `in` one square left
@@ -55,6 +56,7 @@ export const PART_KINDS: Record<PartType, PartKind> = {
   geyser: { type: 'geyser', label: 'Geyser', hint: 'Cold in, hot out', group: 'storage', turns: true },
   valve: { type: 'valve', label: 'Valve', hint: 'Opens or shuts a pipe', group: 'control', turns: true },
   checkValve: { type: 'checkValve', label: 'Check valve', hint: 'Lets water through one way only', group: 'control', turns: true },
+  reducingValve: { type: 'reducingValve', label: 'Pressure reducing valve', hint: 'Holds the pressure after it down to a setting', group: 'control', turns: true },
   stopper: { type: 'stopper', label: 'Stopper', hint: 'Caps the end of a pipe', group: 'control', turns: true },
   junction: { type: 'junction', label: 'Junction', hint: 'Where pipes meet', group: null, turns: false },
   tap: { type: 'tap', label: 'Tap', hint: 'A tap in the house', group: 'outlets', turns: true },
@@ -115,6 +117,7 @@ function localPoints(part: Part, gridM: number): LocalPoint[] {
     case 'pump':
     case 'autoPump':
     case 'checkValve':
+    case 'reducingValve':
       return [
         { id: 'in', dx: -1, dy: 0 },
         { id: 'out', dx: 1, dy: 0 },

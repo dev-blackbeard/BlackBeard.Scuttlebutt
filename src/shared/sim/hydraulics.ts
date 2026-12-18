@@ -48,6 +48,8 @@ export interface Hydraulics {
   empty: Uint8Array
   /** Per mains: flow out into the house, m3/s. Negative is water going back. */
   mainsQ: Float64Array
+  /** Per link: for a pressure reducing valve, 0 shut, 1 fully open, 2 reducing. */
+  prvState: Uint8Array
   /** Per bladder tank: flow into it, m3/s. Negative is water coming out. */
   vesselQ: Float64Array
   /** Per node: 1 when it has no supply and no way out: shut-in water. */
@@ -86,6 +88,8 @@ const SHUT_CONDUCTANCE = 1e-12
 const SHUT_BELOW_M3S = 1e-10
 /** A shut element opens when the head pushing it forward is more than this, in metres. */
 export const OPEN_ABOVE_M = 1e-7
+/** Stands in for a head held by a reducing valve: a conductance so large it pins the node. */
+const PIN_CONDUCTANCE = 1e8
 /** A tank this close to its capacity, as a fraction of it, has its float valve shut. */
 const FLOAT_SHUT_FRAC = 1e-9
 /** A tank with less than this fraction of its capacity in it is empty. */
@@ -109,7 +113,7 @@ export function floatOpening(capacityL: number, volumeL: number, floatValve: boo
   return Math.min(1, Math.max(0, (capacityL - volumeL) / taperL))
 }
 
-const ONE_WAY: Record<string, boolean> = { checkValve: true, pump: true, mainsOff: true, tankInlet: true, tankOutlet: true, outlet: true }
+const ONE_WAY: Record<string, boolean> = { checkValve: true, reducingValve: true, pump: true, mainsOff: true, tankInlet: true, tankOutlet: true, outlet: true }
 
 // Warm start: the last answer for each network is the first guess for the next. It changes how
 // many rounds the solver takes, never (beyond the tolerance) what it finds.
@@ -160,6 +164,7 @@ export function solveHydraulics(net: Network, state: SimState, held?: Float64Arr
     switch (link.kind) {
       case 'pipe':
       case 'checkValve':
+      case 'reducingValve':
       case 'geyser':
         on[k] = 1
         break
@@ -283,9 +288,15 @@ export function solveHydraulics(net: Network, state: SimState, held?: Float64Arr
     } else {
       q[k] = link.law === 'pump' ? Math.sqrt(link.h0 / link.r) / 2 : 1e-4
     }
-    if (!oneWay(k)) open[k] = 1
+    if (!oneWay(k) || link.kind === 'reducingValve') open[k] = 1
     if (open[k] && q[k] === 0) q[k] = 1e-6
   }
+  // A reducing valve starts every solve fully open, whatever it was last time, so the answer
+  // depends only on the state given and not on the history of solves.
+  const reducing = new Uint8Array(nL)
+  const setHeadM = (k: number) => nodes[links[k].to].elevM + headOfKPa(links[k].setKPa)
+  const pinned = (k: number) => links[k].kind === 'reducingValve' && reducing[k] === 1 && open[k] === 1 && index[links[k].to] >= 0
+  const { bandM } = CONFIG.sim.reducingValve
 
   const H = new Float64Array(nN)
   for (let i = 0; i < nN; i++) H[i] = fixedHead[i]
@@ -311,7 +322,12 @@ export function solveHydraulics(net: Network, state: SimState, held?: Float64Arr
         const link = links[k]
         let p: number
         let c: number
-        if (open[k]) {
+        if (pinned(k)) {
+          // Reducing: it passes whatever keeps the head after it at the setting. Its flow is a known
+          // quantity this round (and is worked out again below); the point after it is pinned.
+          p = 0
+          c = q[k]
+        } else if (open[k]) {
           const [h, dh] = linkLoss(link, q[k], bScale[k], link.law === 'vessel' ? vesselOf(k) : undefined)
           p = 1 / dh
           c = q[k] - p * h
@@ -335,14 +351,31 @@ export function solveHydraulics(net: Network, state: SimState, held?: Float64Arr
           addDiagonal(A, mj, p)
           rhs[mj] += c
           if (mi < 0) rhs[mj] += p * H[i]
+          if (pinned(k)) {
+            addDiagonal(A, mj, PIN_CONDUCTANCE)
+            rhs[mj] += PIN_CONDUCTANCE * setHeadM(k)
+          }
         }
       }
       if (n > 0) solveProfile(A, rhs)
       for (let i = 0; i < nN; i++) if (index[i] >= 0) H[i] = rhs[index[i]]
       let change = 0
       for (const k of usedList) {
+        if (pinned(k)) continue
         const link = links[k]
         const next = open[k] ? C[k] + P[k] * (H[link.from] - headAt(k, link.to)) : 0
+        change = Math.max(change, Math.abs(next - q[k]))
+        q[k] = next
+      }
+      // A reducing valve passes what the other links at its outlet draw away.
+      for (const k of usedList) {
+        if (!pinned(k)) continue
+        const to = links[k].to
+        let next = 0
+        for (const j of net.linksAt[to]) {
+          if (j === k || !used[j]) continue
+          next += links[j].from === to ? q[j] : -q[j]
+        }
         change = Math.max(change, Math.abs(next - q[k]))
         q[k] = next
       }
@@ -353,6 +386,31 @@ export function solveHydraulics(net: Network, state: SimState, held?: Float64Arr
     let changed = false
     for (const k of usedList) {
       const link = links[k]
+      if (link.kind === 'reducingValve') {
+        // The usual three tests on the head before it, the head after it and the flow, with a
+        // dead band so a state is left only when the heads are clearly past the setting.
+        const set = setHeadM(k)
+        const hin = H[link.from]
+        const hout = H[link.to]
+        const canPin = index[link.to] >= 0
+        let state: 'shut' | 'open' | 'reducing' = !open[k] ? 'shut' : reducing[k] ? 'reducing' : 'open'
+        const was = state
+        if (state === 'reducing') {
+          if (q[k] < -SHUT_BELOW_M3S) state = 'shut'
+          else if (hin < set - bandM) state = 'open'
+        } else if (state === 'open') {
+          if (q[k] < -SHUT_BELOW_M3S) state = 'shut'
+          else if (canPin && hout > set + bandM) state = 'reducing'
+        } else if (canPin && hin > set + bandM && hout < set - bandM) state = 'reducing'
+        else if (hin < set - bandM ? hin > hout + bandM : hin > hout + OPEN_ABOVE_M && hout <= set + bandM) state = 'open'
+        if (state !== was) {
+          open[k] = state === 'shut' ? 0 : 1
+          reducing[k] = state === 'reducing' ? 1 : 0
+          q[k] = state === 'shut' ? 0 : Math.max(q[k], 1e-6)
+          changed = true
+        }
+        continue
+      }
       if (!oneWay(k)) continue
       if (open[k]) {
         if (q[k] < -SHUT_BELOW_M3S) {
@@ -372,6 +430,8 @@ export function solveHydraulics(net: Network, state: SimState, held?: Float64Arr
     if (!changed) break
   }
   for (const k of usedList) if (!open[k] || (oneWay(k) && q[k] < 0)) q[k] = 0
+  const prvState = new Uint8Array(nL)
+  for (const k of usedList) if (links[k].kind === 'reducingValve') prvState[k] = !open[k] ? 0 : reducing[k] ? 2 : 1
   warm.set(net, { q: q.slice(), open: open.slice() })
 
   // The pressure of shut-in water: what it last had. Points joined by a path that passes both
@@ -459,7 +519,7 @@ export function solveHydraulics(net: Network, state: SimState, held?: Float64Arr
     mainsQ[i] = Number.isNaN(fixedHead[m.node]) ? -(used[m.offLink] ? q[m.offLink] : 0) : outOf(m.node)
   })
 
-  return { net, supplied, held: heldPoint, headM: H, qM3S: q, used, open, sinkHeadM, tankInQ, tankOutQ, floatOpen, empty, mainsQ, vesselQ, shutIn, effHeadM, nextHeldM: effHeadM }
+  return { net, supplied, held: heldPoint, headM: H, qM3S: q, used, open, sinkHeadM, tankInQ, tankOutQ, floatOpen, empty, mainsQ, vesselQ, prvState, shutIn, effHeadM, nextHeldM: effHeadM }
 }
 
 export const hydraulicsFor = (doc: ProjectDoc, state: SimState): Hydraulics => solveHydraulics(compiled(doc), state)

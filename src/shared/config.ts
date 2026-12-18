@@ -120,6 +120,7 @@ export const CONFIG = {
     autoPump: { shutOffKPa: 520, maxFlowLMin: 45, startKPa: 150, stopDelayS: 10 },
     valve: { openAtStart: true },
     checkValve: {},
+    reducingValve: { setKPa: 300 },
     stopper: {},
     junction: {},
     tap: { flowAtRefLMin: 12, openAtStart: false },
@@ -171,6 +172,8 @@ export const CONFIG = {
     lossK: {
       valveOpen: 0.3,
       checkValve: 2,
+      /** A pressure reducing valve that is fully open. */
+      reducingValve: 2,
       geyser: 5,
       /** A pipe end pouring into open air: a tank inlet with no float valve, an empty tank, or
        *  water going back into a mains that is off. */
@@ -224,6 +227,9 @@ export const CONFIG = {
     smoothBelowLMin: 0.01,
     maxIterations: 80,
     maxStatusRounds: 30,
+    /** A pressure reducing valve changes state only when the heads pass its setting by more than
+     *  this, in metres, so it cannot chatter between states. */
+    reducingValve: { setMinKPa: 50, setMaxKPa: 800, bandM: 0.005 },
     /** The solver stops when no flow changes by more than this between rounds, in L/min. */
     flowToleranceLMin: 1e-6,
   },

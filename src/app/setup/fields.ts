@@ -35,6 +35,7 @@ export const FIELDS: { [T in PartType]: FieldSpec[] } = {
   ],
   valve: [check('openAtStart', 'Open when the test starts')],
   checkValve: [],
+  reducingValve: [num('setKPa', 'Holds the pressure after it at', 'kPa', { min: CONFIG.sim.reducingValve.setMinKPa, max: CONFIG.sim.reducingValve.setMaxKPa })],
   stopper: [],
   junction: [],
   tap: outlet(),
