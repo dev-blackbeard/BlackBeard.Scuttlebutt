@@ -25,6 +25,8 @@ export type LinkKind =
   | 'pipe'
   | 'valve'
   | 'checkValve'
+  /** Holds the pressure after it at its setting (three states, see hydraulics.ts). */
+  | 'reducingValve'
   | 'pump'
   | 'geyser'
   /** From a mains that is off into the street: water going back. */
@@ -69,6 +71,8 @@ export interface Link {
   cistern: boolean
   /** For the link of a bladder tank, its index in `vessels`. */
   vessel: number
+  /** A pressure reducing valve: the pressure it holds after itself, in kPa. */
+  setKPa: number
 }
 
 export interface NodeInfo {
@@ -187,7 +191,7 @@ export function compile(doc: ProjectDoc): Network {
   const fittingBore = (partId: string) => boreOfPart.get(partId) ?? doc.pipeSizes.thick.boreMm / 1000
 
   const links: Link[] = []
-  const blank = { lengthM: 0, boreM: 0, lam: 0, c: 0, b: 0, h0: 0, r: 0, tank: -1, auto: false, cistern: false, vessel: -1 }
+  const blank = { lengthM: 0, boreM: 0, lam: 0, c: 0, b: 0, h0: 0, r: 0, tank: -1, auto: false, cistern: false, vessel: -1, setKPa: 0 }
   const brokenPipes: string[] = []
   for (const pipe of doc.pipes) {
     const from = node(pipe.a.partId, pipe.a.portId)
@@ -237,6 +241,9 @@ export function compile(doc: ProjectDoc): Network {
         break
       case 'checkValve':
         partLink.set(part.id, addPartLink(part, 'checkValve', 'in', 'out', 'square', { b: squareB(k.checkValve, bore) }))
+        break
+      case 'reducingValve':
+        partLink.set(part.id, addPartLink(part, 'reducingValve', 'in', 'out', 'square', { b: squareB(k.reducingValve, bore), setKPa: part.props.setKPa }))
         break
       case 'geyser':
         partLink.set(part.id, addPartLink(part, 'geyser', 'in', 'out', 'square', { b: squareB(k.geyser, bore) }))

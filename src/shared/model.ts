@@ -9,8 +9,8 @@ import { CONFIG } from './config'
 
 export const SCHEMA_VERSION = 1
 
-export type PartType = 'mains' | 'tank' | 'pump' | 'autoPump' | 'valve' | 'checkValve' | 'stopper' | 'junction' | 'tap' | 'shower' | 'gardenTap' | 'toilet' | 'bladderTank' | 'geyser' | 'house'
-export const PART_TYPES: readonly PartType[] = ['mains', 'tank', 'pump', 'autoPump', 'valve', 'checkValve', 'stopper', 'junction', 'tap', 'shower', 'gardenTap', 'toilet', 'bladderTank', 'geyser', 'house']
+export type PartType = 'mains' | 'tank' | 'pump' | 'autoPump' | 'valve' | 'checkValve' | 'reducingValve' | 'stopper' | 'junction' | 'tap' | 'shower' | 'gardenTap' | 'toilet' | 'bladderTank' | 'geyser' | 'house'
+export const PART_TYPES: readonly PartType[] = ['mains', 'tank', 'pump', 'autoPump', 'valve', 'checkValve', 'reducingValve', 'stopper', 'junction', 'tap', 'shower', 'gardenTap', 'toilet', 'bladderTank', 'geyser', 'house']
 
 /** The three kinds of outlet share one set of settings. */
 export type OutletType = 'tap' | 'shower' | 'gardenTap'
@@ -20,6 +20,10 @@ export interface MainsProps {
   /** Pressure the supply holds at its connection, in kPa. */
   pressureKPa: number
   onAtStart: boolean
+}
+export interface ReducingValveProps {
+  /** The pressure it holds after itself, in kPa. */
+  setKPa: number
 }
 export interface TankProps {
   capacityL: number
@@ -94,6 +98,7 @@ export interface PropsByType {
   autoPump: AutoPumpProps
   valve: ValveProps
   checkValve: NoProps
+  reducingValve: ReducingValveProps
   stopper: NoProps
   junction: NoProps
   tap: OutletProps

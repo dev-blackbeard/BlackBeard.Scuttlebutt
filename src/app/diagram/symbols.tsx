@@ -125,6 +125,22 @@ function CheckValveSymbol({ visual }: { visual: PartVisual }) {
   )
 }
 
+/** A valve body with a spring on top that sets the pressure it holds; the arrow shows the way water goes. */
+function ReducingValveSymbol({ visual }: { visual: PartVisual }) {
+  const passing = visual.passing
+  return (
+    <g>
+      <path d="M-1,0 H-0.45 M0.45,0 H1" />
+      <path d="M-0.45,0.32 V-0.32 L0,0 Z M0.45,0.32 V-0.32 L0,0 Z" className="dg-fill" />
+      <path d="M0,0 V0.5 M0,0.5 l0.16,0.1 l-0.32,0.13 l0.32,0.13 l-0.32,0.13 l0.16,0.1 M-0.28,1.19 H0.28" className="dg-thin" />
+      <g className={passing === true ? 'dg-arrow dg-arrow-passing' : passing === false ? 'dg-arrow dg-arrow-holding' : 'dg-arrow'}>
+        <path d="M-0.55,-0.82 H0.55" />
+        <path d={arrowHead(0.55, -0.82, 1)} />
+      </g>
+    </g>
+  )
+}
+
 function StopperSymbol() {
   // The pipe arrives from the left: the cap is a bar across it.
   return (
@@ -261,6 +277,8 @@ export function PartSymbol({ part, gridM, visual = {} }: { part: Part; gridM: nu
       return <ValveSymbol visual={visual} />
     case 'checkValve':
       return <CheckValveSymbol visual={visual} />
+    case 'reducingValve':
+      return <ReducingValveSymbol visual={visual} />
     case 'stopper':
       return <StopperSymbol />
     case 'junction':
@@ -304,6 +322,7 @@ export const ICON_BOX: Record<PartType, [number, number, number, number]> = {
   autoPump: [-1.1, -0.9, 2.2, 2.7],
   valve: [-1.1, -0.8, 2.2, 1.8],
   checkValve: [-1.1, -0.6, 2.2, 1.7],
+  reducingValve: [-1.1, -1.1, 2.2, 2.5],
   stopper: [-0.6, -0.7, 1.2, 1.4],
   junction: [-0.6, -0.6, 1.2, 1.2],
   tap: [-1.1, -0.9, 2.2, 1.9],

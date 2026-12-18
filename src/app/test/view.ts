@@ -65,6 +65,15 @@ export function buildView(doc: ProjectDoc, solution: Solution, state: SimState, 
       case 'checkValve':
         partStates[part.id] = { passing: !r.holding && Math.abs(r.flowLMin) >= still }
         break
+      case 'reducingValve': {
+        partStates[part.id] = { passing: r.flowLMin >= still }
+        const lines: string[] = [r.state]
+        if (r.beforeKPa !== null) lines.push(`before ${kPa(r.beforeKPa)}`)
+        if (r.afterKPa !== null) lines.push(`after ${kPa(r.afterKPa)}`)
+        if (r.flowLMin >= still) lines.push(flowWords(r.flowLMin))
+        readouts[part.id] = { lines, side: 'above' }
+        break
+      }
       case 'outlet': {
         partStates[part.id] = { open: r.open }
         const lines: string[] = []

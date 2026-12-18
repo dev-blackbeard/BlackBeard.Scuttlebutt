@@ -119,6 +119,16 @@ export type PartReading =
       stopDelayS: number
     }
   | { type: 'valve'; open: boolean; flowLMin: number }
+  | {
+      type: 'reducingValve'
+      /** reducing: holding the pressure after it at its setting; open: passing freely, the pressure after it below its setting; shut: nothing passes. */
+      state: 'reducing' | 'open' | 'shut'
+      flowLMin: number
+      /** Pressure at its inlet and outlet points; null where there is none to read. */
+      beforeKPa: number | null
+      afterKPa: number | null
+      setKPa: number
+    }
   | { type: 'checkValve'; flowLMin: number; /** Holding back water that is pushing the wrong way. */ holding: boolean }
   | { type: 'outlet'; open: boolean; flowLMin: number; /** Pressure behind the outlet. Null with no supply. */ pressureKPa: number | null }
   | {
@@ -168,6 +178,8 @@ export type FindingCode =
   | 'autopump-cycling'
   | 'outlet-no-water'
   | 'toilet-waiting'
+  | 'reducing-valve-holding'
+  | 'reducing-valve-shut'
   | 'vessel-holding'
   | 'vessel-over-rated'
   | 'vessel-precharge-high'

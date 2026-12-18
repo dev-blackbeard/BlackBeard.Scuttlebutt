@@ -50,6 +50,7 @@ export function propRange(type: PartType, key: string): [number, number] {
   const house = CONFIG.house
   if (key === 'startLevelPct') return [0, 100]
   if (key === 'startKPa') return [CONFIG.sim.controller.startKPaMin, CONFIG.sim.controller.startKPaMax]
+  if (type === 'reducingValve') return [CONFIG.sim.reducingValve.setMinKPa, CONFIG.sim.reducingValve.setMaxKPa]
   if (type === 'bladderTank' && key === 'volumeL') return [CONFIG.sim.vessel.volumeMinL, CONFIG.sim.vessel.volumeMaxL]
   if (type === 'house') return key === 'widthM' ? [house.widthMinM, house.widthMaxM] : [house.heightMinM, house.heightMaxM]
   return [1e-6, 1e7]

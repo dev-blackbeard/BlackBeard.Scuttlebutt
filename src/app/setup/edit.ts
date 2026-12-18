@@ -230,7 +230,7 @@ export function mirrorPart(doc: ProjectDoc, id: string): ProjectDoc {
  */
 export function reverseCheckValve(doc: ProjectDoc, id: string): ProjectDoc {
   const part = find(doc, id)
-  if (part.type !== 'checkValve') throw new EditError('Only a check valve has a direction to reverse.')
+  if (part.type !== 'checkValve' && part.type !== 'reducingValve') throw new EditError('Only a check valve or a pressure reducing valve has a direction to reverse.')
   const swap = (r: PortRef): PortRef => (r.partId === id ? { partId: id, portId: r.portId === 'in' ? 'out' : 'in' } : r)
   const next = replacePart(doc, { ...part, flip: !part.flip })
   return { ...next, pipes: next.pipes.map((p) => ({ ...p, a: swap(p.a), b: swap(p.b) })) }
@@ -245,7 +245,7 @@ function dropOrphanJunctions(doc: ProjectDoc, candidates: Set<string>): ProjectD
 
 /** A valve or check valve with one pipe on each side: the pipe it sits in, as its two halves. */
 function inlinePipes(doc: ProjectDoc, part: Part): [Pipe, Pipe] | null {
-  if (part.type !== 'valve' && part.type !== 'checkValve') return null
+  if (part.type !== 'valve' && part.type !== 'checkValve' && part.type !== 'reducingValve') return null
   const ports = portsOf(part, doc.gridM)
   const on = ports.map((port) => doc.pipes.filter((p) => (p.a.partId === part.id && p.a.portId === port.id) || (p.b.partId === part.id && p.b.portId === port.id)))
   if (on.length !== 2 || on[0].length !== 1 || on[1].length !== 1 || on[0][0] === on[1][0]) return null
@@ -371,7 +371,7 @@ export function joinToPipe(doc: ProjectDoc, from: PortRef, pipeId: string, at: G
 
 // ------------------------------------------------------------------------------------- fitting inline
 
-export const INLINE_TYPES: readonly PartType[] = ['valve', 'checkValve', 'stopper']
+export const INLINE_TYPES: readonly PartType[] = ['valve', 'checkValve', 'reducingValve', 'stopper']
 export const isInlineType = (t: PartType) => INLINE_TYPES.includes(t)
 
 const rotFor = (d: GridPoint): Rotation => (d.x > 0.5 ? 0 : d.y > 0.5 ? 1 : d.x < -0.5 ? 2 : 3)

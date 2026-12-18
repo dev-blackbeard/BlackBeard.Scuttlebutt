@@ -519,6 +519,48 @@ async function main() {
     await page.screenshot({ path: join(dir, 'step10-test.png') })
   })
 
+  // ---- 11: a pressure reducing valve ------------------------------------------------------------
+  await step('11. A pressure reducing valve: drop one, join a mains and a tap through it, see it hold the pressure', async () => {
+    await page.goto(base)
+    await id('projects.create').click()
+    await id('projects.create.name').fill('E2E reducing valve')
+    await id('projects.create.from-blank').check()
+    await id('projects.create.submit').click()
+    await id('setup.undo').waitFor()
+    const canvas = await id('diagram').boundingBox()
+    const drag = async (type, fx, fy) => {
+      await id(`setup.part.${type}`).scrollIntoViewIfNeeded()
+      const from = await id(`setup.part.${type}`).boundingBox()
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(canvas.x + canvas.width * fx, canvas.y + canvas.height * fy, { steps: 8 })
+      await page.mouse.up()
+      await settle(200)
+    }
+    await drag('mains', 0.2, 0.5)
+    await drag('reducingValve', 0.5, 0.5)
+    await drag('tap', 0.8, 0.5)
+    const valveId = await page.locator('.dg-part-reducingValve [data-control-id^="diagram.part."]').getAttribute('data-id')
+    const mainsId = await page.locator('.dg-part-mains [data-control-id^="diagram.part."]').getAttribute('data-id')
+    const tapId = await page.locator('.dg-part-tap [data-control-id^="diagram.part."]').getAttribute('data-id')
+    await id(`diagram.part.${valveId}`).click()
+    await settle(200)
+    check(((await id('setup.settings.part').textContent()) ?? '').includes('Holds the pressure after it at'), 'The valve should have its setting')
+    await id(`diagram.port.${mainsId}.out`).click()
+    await id(`diagram.port.${valveId}.in`).click()
+    await id(`diagram.port.${valveId}.out`).click()
+    await id(`diagram.port.${tapId}.in`).click()
+    await settle(300)
+    await page.screenshot({ path: join(dir, 'step11-setup.png') })
+
+    await goTo('test')
+    await click(tapId)
+    check(await reads(valveId, 'reducing'), `The valve should read that it is reducing (reads: ${await reading(valveId)})`)
+    check(await reads(valveId, 'after 300 kPa'), `The pressure after the valve should be its setting (reads: ${await reading(valveId)})`)
+    check((await page.locator('.dg-part-reducingValve .dg-clickable').count()) === 0, 'The valve should not be clickable in the Test tab')
+    await page.screenshot({ path: join(dir, 'step11-test.png') })
+  })
+
   check(problems.length === 0, 'The page raised errors: ' + problems.join(' | '))
   if (process.env.E2E_SHOTS) console.log(`(screenshots kept: ${dir})`)
 }
