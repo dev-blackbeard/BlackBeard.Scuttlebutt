@@ -102,6 +102,7 @@ export const CONFIG = {
     mains: { pressureKPa: 400, onAtStart: true },
     tank: { capacityL: 2500, heightM: 1.75, startLevelPct: 50, floatValve: true },
     pump: { shutOffKPa: 450, maxFlowLMin: 70, onAtStart: false },
+    autoPump: { shutOffKPa: 520, maxFlowLMin: 45, startKPa: 150, stopDelayS: 10 },
     valve: { openAtStart: true },
     checkValve: {},
     stopper: {},
@@ -162,6 +163,21 @@ export const CONFIG = {
     /** The float valve closes gradually over this last part of the tank's capacity, so it does
      *  not chatter open and shut. */
     floatTaperFrac: 0.02,
+    /** The pump's automatic controller. */
+    controller: {
+      /** The start pressure is set by a screw on a real controller, within this range, in kPa. */
+      startKPaMin: 150,
+      startKPaMax: 300,
+      /** Makers advise the pump's maximum pressure be at least this far above the start pressure, in kPa. */
+      minHeadroomKPa: 100,
+      /** Flow through the pump below this counts as "the water has stopped", in litres per minute. */
+      flowStoppedBelowLMin: 1,
+      /** The stop delay is never taken as less than this, in seconds, so a zero cannot make the
+       *  pump start and stop without time passing. */
+      minStopDelayS: 0.5,
+      /** The most times the controller may change its mind inside one instant. */
+      maxRoundsPerInstant: 6,
+    },
     /** The solver. Below this flow, losses that grow with the square of the flow are taken as
      *  growing in proportion to it instead, so the solver behaves at zero flow. */
     smoothBelowLMin: 0.01,

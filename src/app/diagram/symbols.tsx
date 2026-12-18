@@ -16,6 +16,8 @@ export interface PartVisual {
   levelPct?: number
   /** Check valve: water is passing (true) or being held back (false). */
   passing?: boolean
+  /** Pump with controller: running, standing by, in failure (stopped for lack of water), or switched off. */
+  controller?: 'running' | 'standby' | 'failed' | 'off'
 }
 
 const arrowHead = (x: number, y: number, dx: number): string => `M${x - dx * 0.22},${y + 0.16} L${x},${y} L${x - dx * 0.22},${y - 0.16}`
@@ -60,6 +62,29 @@ function PumpSymbol({ visual }: { visual: PartVisual }) {
       <circle cx={0} cy={0} r={0.68} className={on ? 'dg-fill dg-on' : 'dg-fill'} />
       <path d="M-0.25,0.38 L0.45,0 L-0.25,-0.38 Z" className={on ? 'dg-solid' : 'dg-fill'} />
       <circle cx={0.0} cy={0.98} r={0.12} className={on ? 'dg-solid' : 'dg-fill'} />
+    </g>
+  )
+}
+
+/** A pump with its controller box on top. The box has three lights, like the real thing:
+ *  Power (left), Failure (middle) and On (right). */
+function AutoPumpSymbol({ visual }: { visual: PartVisual }) {
+  const state = visual.controller
+  const running = state === 'running'
+  const failed = state === 'failed'
+  const off = state === 'off'
+  return (
+    <g className={off ? 'dg-dim' : undefined}>
+      <path d="M-1,0 H-0.68 M0.68,0 H1" />
+      <circle cx={0} cy={0} r={0.68} className={running ? 'dg-fill dg-on' : 'dg-fill'} />
+      <path d="M-0.25,0.38 L0.45,0 L-0.25,-0.38 Z" className={running ? 'dg-solid' : 'dg-fill'} />
+      {/* the controller: a box on a short stem, with its three lights */}
+      <path d="M0,0.68 V0.85" />
+      <rect x={-0.8} y={0.85} width={1.6} height={0.78} rx={0.12} className={failed ? 'dg-fill dg-box-warn' : 'dg-fill'} />
+      <circle cx={-0.46} cy={1.24} r={0.15} className={off ? 'dg-fill' : 'dg-solid'} />
+      <circle cx={0} cy={1.24} r={0.15} className={failed ? 'dg-light-warn' : 'dg-fill'} />
+      <circle cx={0.46} cy={1.24} r={0.15} className={running ? 'dg-light-run' : 'dg-fill'} />
+      {off && <path d="M-0.5,-0.5 L0.5,0.5" className="dg-bar" />}
     </g>
   )
 }
@@ -174,6 +199,8 @@ export function PartSymbol({ part, gridM, visual = {} }: { part: Part; gridM: nu
       return <TankSymbol part={part} gridM={gridM} visual={visual} />
     case 'pump':
       return <PumpSymbol visual={visual} />
+    case 'autoPump':
+      return <AutoPumpSymbol visual={visual} />
     case 'valve':
       return <ValveSymbol visual={visual} />
     case 'checkValve':
@@ -212,6 +239,7 @@ export const ICON_BOX: Record<PartType, [number, number, number, number]> = {
   mains: [-0.9, -0.9, 2.2, 1.8],
   tank: [-1.3, -0.2, 2.6, 2.8],
   pump: [-1.1, -0.9, 2.2, 2.1],
+  autoPump: [-1.1, -0.9, 2.2, 2.7],
   valve: [-1.1, -0.8, 2.2, 1.8],
   checkValve: [-1.1, -0.6, 2.2, 1.7],
   stopper: [-0.6, -0.7, 1.2, 1.4],

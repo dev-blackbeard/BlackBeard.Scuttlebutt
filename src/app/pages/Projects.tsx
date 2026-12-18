@@ -3,13 +3,13 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import type { ConflictResponse, ProjectListResponse, ProjectResponse } from '../../shared/api'
 import { CONFIG } from '../../shared/config'
 import type { ProjectSummary } from '../../shared/model'
-import { SAMPLE_NAME } from '../../shared/sample'
+import { SAMPLES, sampleByKey, type Sample } from '../../shared/sample'
 import { api, ApiError } from '../api'
 import { navigate, projectPath } from '../core'
 import { Modal } from '../ui'
 import './projects.css'
 
-type Dialog = { kind: 'create' } | { kind: 'rename'; project: ProjectSummary } | { kind: 'delete'; project: ProjectSummary }
+type Dialog = { kind: 'create' } | { kind: 'sample' } | { kind: 'rename'; project: ProjectSummary } | { kind: 'delete'; project: ProjectSummary }
 
 const firstLine = (text: string, max = 90) => {
   const line = text.split('\n')[0].trim()
@@ -21,7 +21,8 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'Something w
 function CreateDialog({ onClose, onDone }: { onClose: () => void; onDone: (p: ProjectSummary) => void }) {
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
-  const [from, setFrom] = useState<'blank' | 'sample'>('blank')
+  // 'blank', or the key of the sample to copy.
+  const [from, setFrom] = useState<string>('blank')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const submit = async (e: FormEvent) => {
@@ -30,7 +31,8 @@ function CreateDialog({ onClose, onDone }: { onClose: () => void; onDone: (p: Pr
     setError('')
     try {
       // From the sample, an empty description means the sample's own.
-      const body = { name: name.trim() || (from === 'sample' ? SAMPLE_NAME : ''), ...(description.trim() || from === 'blank' ? { description } : {}), from }
+      const sample = sampleByKey(from)
+      const body = { name: name.trim() || (sample ? sample.name : ''), ...(description.trim() || !sample ? { description } : {}), from: sample ? 'sample' : 'blank', ...(sample ? { sample: sample.key } : {}) }
       const { project } = await api<ProjectResponse>('POST', '/projects', body)
       onDone(project)
     } catch (err) {
@@ -54,9 +56,11 @@ function CreateDialog({ onClose, onDone }: { onClose: () => void; onDone: (p: Pr
           <label>
             <input type="radio" name="from" checked={from === 'blank'} data-control-id="projects.create.from-blank" onChange={() => setFrom('blank')} /> A blank project
           </label>
-          <label>
-            <input type="radio" name="from" checked={from === 'sample'} data-control-id="projects.create.from-sample" onChange={() => setFrom('sample')} /> A copy of the sample
-          </label>
+          {SAMPLES.map((sample) => (
+            <label key={sample.key}>
+              <input type="radio" name="from" checked={from === sample.key} data-control-id={`projects.create.from-sample.${sample.key}`} onChange={() => setFrom(sample.key)} /> A copy of the sample “{sample.name}”
+            </label>
+          ))}
         </fieldset>
         {error && (
           <p className="error-box" data-control-id="projects.create.error">
@@ -69,6 +73,54 @@ function CreateDialog({ onClose, onDone }: { onClose: () => void; onDone: (p: Pr
           </button>
           <button type="submit" className="primary" disabled={busy || (from === 'blank' && !name.trim())} data-control-id="projects.create.submit">
             Create
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+/** Adding a sample project: the person chooses which one. */
+function AddSampleDialog({ samples, onClose, onDone }: { samples: readonly Sample[]; onClose: () => void; onDone: () => void }) {
+  const [key, setKey] = useState(samples[0].key)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      const sample = sampleByKey(key)!
+      await api<ProjectResponse>('POST', '/projects', { name: sample.name, from: 'sample', sample: sample.key })
+      onDone()
+    } catch (err) {
+      setError(messageOf(err))
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal title="Add a sample project" onClose={onClose} controlId="projects.add-sample-dialog">
+      <form className="form" onSubmit={submit}>
+        <fieldset className="choice">
+          <legend>Which sample</legend>
+          {samples.map((sample) => (
+            <label key={sample.key}>
+              <input type="radio" name="sample" checked={key === sample.key} data-control-id={`projects.add-sample.choice.${sample.key}`} onChange={() => setKey(sample.key)} /> {sample.name}
+              <span className="muted"> — {firstLine(sample.description)}</span>
+            </label>
+          ))}
+        </fieldset>
+        {error && (
+          <p className="error-box" data-control-id="projects.add-sample.error">
+            {error}
+          </p>
+        )}
+        <div className="modal-actions">
+          <button type="button" data-control-id="projects.add-sample.cancel" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="primary" disabled={busy} data-control-id="projects.add-sample.submit">
+            Add
           </button>
         </div>
       </form>
@@ -200,16 +252,17 @@ export function Projects() {
     }
   }
 
-  const hasSample = projects?.some((p) => p.name === SAMPLE_NAME) ?? true
+  // The samples that are not in the list now (deleted, or never added).
+  const missingSamples = projects ? SAMPLES.filter((s) => !projects.some((p) => p.name === s.name)) : []
 
   return (
     <div className="page page-fill projects-page" data-control-id="projects">
       <div className="title-row">
         <h1>Projects</h1>
         <div className="title-actions">
-          {!hasSample && (
-            <button type="button" data-control-id="projects.add-sample" onClick={() => void run(() => api('POST', '/projects', { name: SAMPLE_NAME, from: 'sample' }))}>
-              Add the sample project
+          {missingSamples.length > 0 && (
+            <button type="button" data-control-id="projects.add-sample" onClick={() => setDialog({ kind: 'sample' })}>
+              Add a sample project
             </button>
           )}
           <button type="button" className="primary" data-control-id="projects.create" onClick={() => setDialog({ kind: 'create' })}>
@@ -283,6 +336,7 @@ export function Projects() {
         </table>
       )}
       {dialog?.kind === 'create' && <CreateDialog onClose={() => setDialog(null)} onDone={(p) => navigate(projectPath(p.id))} />}
+      {dialog?.kind === 'sample' && missingSamples.length > 0 && <AddSampleDialog samples={missingSamples} onClose={() => setDialog(null)} onDone={closeAndReload} />}
       {dialog?.kind === 'rename' && <RenameDialog project={dialog.project} onClose={() => setDialog(null)} onDone={closeAndReload} />}
       {dialog?.kind === 'delete' && <DeleteDialog project={dialog.project} onClose={() => setDialog(null)} onDone={closeAndReload} />}
     </div>

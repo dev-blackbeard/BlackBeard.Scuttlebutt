@@ -164,7 +164,7 @@ export function TestTab({ doc }: TestTabProps) {
           ))}
         </ul>
         <p className="test-hint muted" data-control-id="test.hint">
-          Click the mains, pump, valves and taps to switch them. Click a tank to set its level.
+          Click the mains, pumps, valves and taps to switch them. A pump with a controller switches between auto and off; if it has stopped for lack of water, a click presses Reset. Click a tank to set its level.
         </p>
       </div>
       <Findings

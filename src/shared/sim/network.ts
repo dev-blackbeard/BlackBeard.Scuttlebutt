@@ -59,6 +59,8 @@ export interface Link {
   r: number
   /** For tank links, the tank's index in `tanks`. */
   tank: number
+  /** A pump whose controller decides whether it runs. */
+  auto: boolean
 }
 
 export interface NodeInfo {
@@ -89,6 +91,16 @@ export interface MainsInfo {
   offLink: number
 }
 
+export interface AutoPumpInfo {
+  partId: string
+  inNode: number
+  outNode: number
+  /** Index of the pump's link. */
+  link: number
+  startKPa: number
+  stopDelayS: number
+}
+
 export interface Network {
   doc: ProjectDoc
   nodes: NodeInfo[]
@@ -98,6 +110,7 @@ export interface Network {
   linksAt: number[][]
   tanks: TankInfo[]
   mains: MainsInfo[]
+  autoPumps: AutoPumpInfo[]
   partById: Map<string, Part>
   /** Link index of each part's own link (valve, check valve, pump, geyser, outlet). */
   partLink: Map<string, number>
@@ -145,7 +158,7 @@ export function compile(doc: ProjectDoc): Network {
   const fittingBore = (partId: string) => boreOfPart.get(partId) ?? doc.pipeSizes.thick.boreMm / 1000
 
   const links: Link[] = []
-  const blank = { lengthM: 0, boreM: 0, lam: 0, c: 0, b: 0, h0: 0, r: 0, tank: -1 }
+  const blank = { lengthM: 0, boreM: 0, lam: 0, c: 0, b: 0, h0: 0, r: 0, tank: -1, auto: false }
   const brokenPipes: string[] = []
   for (const pipe of doc.pipes) {
     const from = node(pipe.a.partId, pipe.a.portId)
@@ -175,6 +188,7 @@ export function compile(doc: ProjectDoc): Network {
 
   const tanks: TankInfo[] = []
   const mains: MainsInfo[] = []
+  const autoPumps: AutoPumpInfo[] = []
   const partLink = new Map<string, number>()
   const k = CONFIG.sim.lossK
   const addPartLink = (part: Part, kind: LinkKind, fromPort: string, toPort: string | null, law: LinkLaw, extra: Partial<Link>) => {
@@ -200,6 +214,21 @@ export function compile(doc: ProjectDoc): Network {
         const h0 = headOfKPa(part.props.shutOffKPa)
         const qMax = part.props.maxFlowLMin / 60000
         partLink.set(part.id, addPartLink(part, 'pump', 'in', 'out', 'pump', { h0, r: h0 / (qMax * qMax) }))
+        break
+      }
+      case 'autoPump': {
+        const h0 = headOfKPa(part.props.shutOffKPa)
+        const qMax = part.props.maxFlowLMin / 60000
+        const link = addPartLink(part, 'pump', 'in', 'out', 'pump', { h0, r: h0 / (qMax * qMax), auto: true })
+        partLink.set(part.id, link)
+        autoPumps.push({
+          partId: part.id,
+          inNode: node(part.id, 'in'),
+          outNode: node(part.id, 'out'),
+          link,
+          startKPa: part.props.startKPa,
+          stopDelayS: Math.max(CONFIG.sim.controller.minStopDelayS, part.props.stopDelayS),
+        })
         break
       }
       case 'tap':
@@ -243,7 +272,7 @@ export function compile(doc: ProjectDoc): Network {
     linksAt[link.from].push(i)
     if (link.to >= 0) linksAt[link.to].push(i)
   })
-  return { doc, nodes, nodeIndex, links, linksAt, tanks, mains, partById, partLink, brokenPipes }
+  return { doc, nodes, nodeIndex, links, linksAt, tanks, mains, autoPumps, partById, partLink, brokenPipes }
 }
 
 // ------------------------------------------------------------------------------- friction factor

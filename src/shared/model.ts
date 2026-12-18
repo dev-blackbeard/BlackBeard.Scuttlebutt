@@ -9,8 +9,8 @@ import { CONFIG } from './config'
 
 export const SCHEMA_VERSION = 1
 
-export type PartType = 'mains' | 'tank' | 'pump' | 'valve' | 'checkValve' | 'stopper' | 'junction' | 'tap' | 'shower' | 'gardenTap' | 'geyser'
-export const PART_TYPES: readonly PartType[] = ['mains', 'tank', 'pump', 'valve', 'checkValve', 'stopper', 'junction', 'tap', 'shower', 'gardenTap', 'geyser']
+export type PartType = 'mains' | 'tank' | 'pump' | 'autoPump' | 'valve' | 'checkValve' | 'stopper' | 'junction' | 'tap' | 'shower' | 'gardenTap' | 'geyser'
+export const PART_TYPES: readonly PartType[] = ['mains', 'tank', 'pump', 'autoPump', 'valve', 'checkValve', 'stopper', 'junction', 'tap', 'shower', 'gardenTap', 'geyser']
 
 /** The three kinds of outlet share one set of settings. */
 export type OutletType = 'tap' | 'shower' | 'gardenTap'
@@ -37,6 +37,17 @@ export interface PumpProps {
   maxFlowLMin: number
   onAtStart: boolean
 }
+/** A pump with a controller on it. The controller starts and stops the pump by itself. */
+export interface AutoPumpProps {
+  /** Pressure the pump adds with its outlet shut, in kPa. */
+  shutOffKPa: number
+  /** Flow with nothing to push against, in litres per minute. */
+  maxFlowLMin: number
+  /** The controller starts the pump when the pressure at its outlet falls below this, in kPa. */
+  startKPa: number
+  /** After the flow has stopped, the controller waits this long before it stops the pump, in seconds. */
+  stopDelayS: number
+}
 export interface ValveProps {
   openAtStart: boolean
 }
@@ -56,6 +67,7 @@ export interface PropsByType {
   mains: MainsProps
   tank: TankProps
   pump: PumpProps
+  autoPump: AutoPumpProps
   valve: ValveProps
   checkValve: NoProps
   stopper: NoProps
@@ -161,6 +173,7 @@ export const isOutlet = (part: Part): part is PartOf<OutletType> => (OUTLET_TYPE
 export const CONTROLLABLE: Partial<Record<PartType, { on: string; off: string }>> = {
   mains: { on: 'On', off: 'Off' },
   pump: { on: 'On', off: 'Off' },
+  autoPump: { on: 'Auto', off: 'Off' },
   valve: { on: 'Open', off: 'Closed' },
   tap: { on: 'Open', off: 'Closed' },
   shower: { on: 'Open', off: 'Closed' },
@@ -173,6 +186,9 @@ export function controlAtStart(part: Part): boolean | null {
     case 'mains':
     case 'pump':
       return part.props.onAtStart
+    case 'autoPump':
+      // Its switch is its power, and it starts on "auto".
+      return true
     case 'valve':
     case 'tap':
     case 'shower':

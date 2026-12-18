@@ -130,7 +130,7 @@ async function main() {
   // ---- 1 -------------------------------------------------------------------------------------
   await step('1. Open the sample from the projects list', async () => {
     await page.goto(base)
-    await page.locator('[data-control-id^="projects.open."]').first().click()
+    await page.locator('[data-control-id^="projects.open."]', { hasText: 'House with tank and pump' }).click()
     await id('project.tab.test').waitFor()
   })
 
@@ -296,6 +296,130 @@ async function main() {
     }
     check(flowing, 'The tap should run')
     await page.screenshot({ path: join(dir, 'step7.png') })
+  })
+
+  // ---- 8: the second sample, the house with an automatic pump -------------------------------------
+  const marks = () => page.locator('[data-control-id^="test.mark."]').evaluateAll((els) => els.map((e) => ({ label: e.getAttribute('data-label'), itself: e.getAttribute('data-by-itself') === 'true', at: Number(e.getAttribute('data-seconds')) })))
+  const lastMarkLabel = async () => (await marks()).at(-1)?.label ?? ''
+  const reads = async (partId, text) => (await reading(partId)).includes(text)
+  const openAutoSample = async () => {
+    await page.goto(base)
+    await page.locator('[data-control-id^="projects.open."]', { hasText: 'House with automatic pump' }).click()
+    await id('project.tab.test').waitFor()
+    await goTo('test')
+  }
+
+  await step('8a. Second sample, mains on: with a tap open the pump stands by and the mains feeds the house', async () => {
+    await openAutoSample()
+    await waitUntil('the pump to stand by', () => reads('pump', 'standing by'))
+    await click('tap-kitchen')
+    await settle(500)
+    check((await flowOf('tap-kitchen')) > 1, `The kitchen tap should run (reads: ${await reading('tap-kitchen')})`)
+    check(await reads('pump', 'standing by'), `The pump should stand by (reads: ${await reading('pump')})`)
+    check(await hasFinding('autopump-standing-by', 'is standing by'), 'The strip should say the pump is standing by')
+    check((await id('diagram.part.pump').count()) === 1, 'The pump with controller should be drawn')
+    await page.screenshot({ path: join(dir, 'step8a.png') })
+  })
+
+  await step('8b. Taps closed, mains off: the pump still stands by. A tap opens: it starts at once. The tap closes: it stops about 10 s later', async () => {
+    await click('tap-kitchen') // closed
+    await click('mains')
+    await settle(600)
+    check((await reading('mains')).includes('outage'), 'The mains should be off')
+    check(await reads('pump', 'standing by'), `The pump should still stand by with the mains off (reads: ${await reading('pump')})`)
+    check(await hasFinding('autopump-standing-by', 'hold'), 'The strip should say the pipes hold their pressure')
+    check(!(await hasFinding('outlet-no-water')), 'Closed taps are not short of water')
+    await click('tap-kitchen') // open
+    await settle(300)
+    check(await reads('pump', 'running'), `The pump should have started (reads: ${await reading('pump')})`)
+    check((await flowOf('tap-kitchen')) > 1, 'The tap should run on the tank')
+    const started = (await marks()).find((m) => m.label === 'Pump started by itself')
+    check(started?.itself === true, 'The timeline should mark the start, as done by itself')
+    await page.screenshot({ path: join(dir, 'step8b-running.png') })
+    await id('test.speed.10').click()
+    await click('tap-kitchen') // closed
+    await waitUntil('the pump to stop', () => reads('pump', 'standing by'))
+    const list = await marks()
+    check(list.at(-1)?.label === 'Pump stopped: no flow' && list.at(-1)?.itself === true, `The stop should be marked as done by itself (last mark: ${await lastMarkLabel()})`)
+    const closed = list.filter((m) => m.label === 'Kitchen cold tap closed').at(-1)
+    const took = list.at(-1).at - closed.at
+    check(Math.abs(took - 10) < 0.05, `The pump should stop 10 s after the tap closed (took ${took.toFixed(2)} s)`)
+    check(await hasFinding('autopump-standing-by', 'hold'), 'The house should hold the pump\'s pressure')
+    await id('test.speed.1').click()
+    await page.screenshot({ path: join(dir, 'step8b-stopped.png') })
+  })
+
+  const deleteIn = async (partId) => {
+    await goTo('setup')
+    await id(`diagram.part.${partId}`).click()
+    await id('setup.delete').click()
+    await settle(300)
+  }
+  const freshMainsOff = async () => {
+    await goTo('test')
+    await id('test.reset').click()
+    await settle(200)
+    await click('mains')
+    await settle(600)
+  }
+  await step('8c. Both check valves deleted, mains off: the pump starts at once and water goes back into the street', async () => {
+    await deleteIn('c-bypass')
+    await deleteIn('c-mains')
+    await freshMainsOff()
+    check(await reads('pump', 'running'), `The pump should have started (reads: ${await reading('pump')})`)
+    await waitUntil('the backflow warning', () => hasFinding('mains-backflow', 'going back into the mains'))
+    await page.screenshot({ path: join(dir, 'step8c.png') })
+  })
+
+  await step('8d. Only the bypass check valve deleted: the pump starts and sends water round into its own tank', async () => {
+    await goTo('setup')
+    await id('setup.undo').click() // the mains check valve comes back
+    await settle(300)
+    await freshMainsOff()
+    check(await reads('pump', 'running'), `The pump should have started (reads: ${await reading('pump')})`)
+    await waitUntil('the recirculation warning', () => hasFinding('pump-recirculating', 'round into Main tank'))
+    check(!(await hasFinding('mains-backflow')), 'With the mains check valve in, nothing goes back into the mains')
+    await page.screenshot({ path: join(dir, 'step8d.png') })
+  })
+
+  await step('8e. The pump with controller can be switched off; with no water it fails, stays failed, and Reset tries again', async () => {
+    await goTo('setup')
+    await id('setup.undo').click() // the bypass check valve comes back
+    await settle(300)
+    await id('diagram.part.pump').click()
+    check((await page.locator('[data-control-id^="setup.prop."]').count()) >= 4, 'The pump with controller should have four settings')
+    await page.screenshot({ path: join(dir, 'step8e-setup.png') })
+    await goTo('test')
+    await id('test.reset').click()
+    await settle(200)
+    await click('pump') // off
+    check(await reads('pump', 'off'), `The pump should say it is off (reads: ${await reading('pump')})`)
+    check(await hasFinding('autopump-off', 'switched off'), 'The strip should say it is switched off')
+    await click('pump') // auto again
+    await click('mains') // mains off
+    await click('tap-kitchen') // open: the pump starts
+    check(await reads('pump', 'running'), `The pump should run (reads: ${await reading('pump')})`)
+    await click('tank')
+    await id('test.tank.tank.menu').waitFor()
+    await id('test.tank.tank.empty').click()
+    await id('test.speed.10').click()
+    await waitUntil('the pump to fail', () => reads('pump', 'Stopped: no water'))
+    check(await reads('pump', 'Click to reset'), 'The readout should say to click to reset')
+    check(await hasFinding('autopump-failed', 'It stays stopped until it is reset'), 'The strip should say it has failed')
+    check(((await marks()).at(-1)?.label ?? '') === 'Pump stopped: no water', 'The failure should be marked')
+    await page.screenshot({ path: join(dir, 'step8e-failed.png') })
+    // Water comes back: it stays failed.
+    await click('tank')
+    await id('test.tank.tank.half').click()
+    await settle(1500)
+    check(await reads('pump', 'Stopped: no water'), `It should stay failed with water back (reads: ${await reading('pump')})`)
+    // Reset: it tries again and runs.
+    await click('pump')
+    await settle(300)
+    check(await reads('pump', 'running'), `Reset should start it (reads: ${await reading('pump')})`)
+    check((await marks()).some((m) => m.label === 'Pump reset' && !m.itself), 'The reset should be marked as the person\'s')
+    check(!(await hasFinding('autopump-failed')), 'The failure should be gone')
+    await id('test.speed.1').click()
   })
 
   check(problems.length === 0, 'The page raised errors: ' + problems.join(' | '))

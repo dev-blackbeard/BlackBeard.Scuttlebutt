@@ -1,7 +1,7 @@
 // The live run behind the Test tab: time, switches, the timeline, the scrubber.
 import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../../src/shared/config'
-import { sampleDoc } from '../../src/shared/sample'
+import { autoSampleDoc, sampleDoc } from '../../src/shared/sample'
 import * as R from '../../src/app/test/run'
 import { buildView, sortFindings } from '../../src/app/test/view'
 
@@ -185,5 +185,92 @@ describe('what is drawn', () => {
     const { loud, holding } = sortFindings(R.shownSolution(run).findings)
     expect(holding.every((f) => f.code === 'check-valve-holding')).toBe(true)
     expect(loud.some((f) => f.code === 'check-valve-holding')).toBe(false)
+  })
+})
+
+describe('the pump with a controller in the run', () => {
+  const auto = () => R.startRun(autoSampleDoc())
+
+  it('marks what the controller did by itself, apart from what a person did', () => {
+    const run = auto()
+    R.flip(run, 'mains', false)
+    R.flip(run, 'tap-kitchen', true)
+    expect(run.state.controllers.pump.running).toBe(true)
+    R.flip(run, 'tap-kitchen', false)
+    R.setSpeed(run, 10)
+    // Real time passes: 12 s of simulated time a frame, a little more than the stop delay.
+    for (let i = 0; i < 30; i++) R.tick(run, 100)
+    const marks = run.timeline.events.map((e) => [e.label, e.byItself === true])
+    expect(marks).toEqual([
+      ['Mains off', false],
+      ['Kitchen cold tap opened', false],
+      ['Pump started by itself', true],
+      ['Kitchen cold tap closed', false],
+      ['Pump stopped: no flow', true],
+    ])
+  })
+
+  it('brings the controller back with the moment when scrubbing', () => {
+    const run = auto()
+    R.flip(run, 'mains', false)
+    R.flip(run, 'tap-kitchen', true)
+    const running = run.state.tS
+    R.setSpeed(run, 10)
+    for (let i = 0; i < 10; i++) R.tick(run, 100)
+    R.scrubTo(run, running)
+    expect(R.shownState(run).controllers.pump.running).toBe(true)
+    const v = buildView(run.doc, R.shownSolution(run), R.shownState(run), true, null)
+    expect(v.partStates.pump).toEqual({ on: true, controller: 'running' })
+    expect(v.readouts.pump.lines[0]).toBe('running')
+  })
+
+  it('switches between auto and off with a click, and says which', () => {
+    const run = auto()
+    const view = () => buildView(run.doc, R.shownSolution(run), run.state, false, null)
+    expect(view().partStates.pump).toEqual({ on: false, controller: 'standby' })
+    expect(view().clickable).toContain('pump')
+    R.flip(run, 'pump')
+    expect(view().partStates.pump).toEqual({ on: false, controller: 'off' })
+    expect(view().readouts.pump.lines).toEqual(['off'])
+    expect(run.timeline.events.map((e) => e.label)).toEqual(['Pump switched off'])
+    R.flip(run, 'pump')
+    expect(run.timeline.events.map((e) => e.label)).toEqual(['Pump switched off', 'Pump set to auto'])
+  })
+
+  it('shows failure, and a click on it presses Reset instead of switching the power', () => {
+    const run = auto()
+    R.flip(run, 'mains', false)
+    R.flip(run, 'tank-low', true) // not a switch: ignored
+    R.setTank(run, 'tank', 'empty')
+    R.flip(run, 'tap-kitchen', true)
+    expect(run.state.controllers.pump.failed).toBe(true)
+    const v = buildView(run.doc, R.shownSolution(run), run.state, false, null)
+    expect(v.partStates.pump).toEqual({ on: false, controller: 'failed' })
+    expect(v.readouts.pump.lines).toEqual(['Stopped: no water.', 'Click to reset.'])
+    expect(run.timeline.events.at(-1)?.label).toBe('Pump stopped: no water')
+    // Click: Reset. With no water it fails again at once; the power is not touched.
+    R.flip(run, 'pump')
+    expect(run.state.controls.pump).toBe(true)
+    expect(run.timeline.events.map((e) => [e.label, e.byItself === true]).slice(-3)).toEqual([
+      ['Pump reset', false],
+      ['Pump started by itself', true],
+      ['Pump stopped: no water', true],
+    ])
+    expect(run.state.controllers.pump.failed).toBe(true)
+    // With water back, Reset starts it.
+    R.setTank(run, 'tank', 'half')
+    R.flip(run, 'pump')
+    expect(run.state.controllers.pump).toMatchObject({ running: true, failed: false })
+    // Not in failure: a click switches the power off.
+    R.flip(run, 'pump')
+    expect(run.state.controls.pump).toBe(false)
+  })
+
+  it('starts the run with the first decisions already taken: no mains, so the pump starts at once', () => {
+    const doc = autoSampleDoc()
+    const off = { ...doc, parts: doc.parts.map((p) => (p.type === 'mains' ? { ...p, props: { ...p.props, onAtStart: false } } : p)) } as typeof doc
+    const run = R.startRun(off)
+    expect(run.state.controllers.pump.running).toBe(true)
+    expect(run.timeline.events.map((e) => e.label)).toEqual(['Pump started by itself'])
   })
 })

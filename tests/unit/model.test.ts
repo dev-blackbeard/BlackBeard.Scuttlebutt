@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../../src/shared/config'
 import { blankDoc, controlAtStart, newPart, type ProjectDoc } from '../../src/shared/model'
 import { boundsOf, drawnLengthM, looseEnds, pipeLengthM, pipePath, portElevationM, portsOf, tankGeometry, tankSquares } from '../../src/shared/parts'
-import { sampleDoc } from '../../src/shared/sample'
+import { SAMPLES, autoSampleDoc, sampleDoc } from '../../src/shared/sample'
 import { DocError, parseDoc } from '../../src/shared/validate'
 
 const GRID = CONFIG.drawing.gridM
@@ -110,5 +110,62 @@ describe('reading a document from outside', () => {
     const doc = JSON.parse(JSON.stringify(sampleDoc())) as ProjectDoc & { extra?: string }
     doc.extra = 'ignore me'
     expect(parseDoc(doc)).toEqual(sampleDoc())
+  })
+})
+
+describe('the second sample project and the pump with a controller', () => {
+  const doc = autoSampleDoc()
+
+  it('reads back through the same check the API uses, and has no loose ends', () => {
+    expect(parseDoc(JSON.parse(JSON.stringify(doc)))).toEqual(doc)
+    expect(looseEnds(doc)).toEqual([])
+    for (const pipe of doc.pipes) expect(pipePath(doc, pipe), pipe.id).not.toBeNull()
+  })
+
+  it('is the first sample with the pump swapped and the pump check valve left out', () => {
+    const first = sampleDoc()
+    expect(doc.parts.find((p) => p.id === 'pump')?.type).toBe('autoPump')
+    expect(doc.parts.some((p) => p.id === 'c-pump')).toBe(false)
+    expect(doc.parts.map((p) => p.id).filter((id) => id !== 'c-pump')).toEqual(first.parts.map((p) => p.id).filter((id) => id !== 'c-pump'))
+    expect(doc.parts.some((p) => p.id === 'c-mains') && doc.parts.some((p) => p.id === 'c-bypass')).toBe(true)
+  })
+
+  it('leaves the first sample exactly as it was', () => {
+    expect(sampleDoc().parts.find((p) => p.id === 'pump')?.type).toBe('pump')
+    expect(sampleDoc().parts.some((p) => p.id === 'c-pump')).toBe(true)
+  })
+
+  it('keeps each sample under its own key, with a description that fits', () => {
+    expect(SAMPLES.map((s) => s.key)).toEqual(['tank-and-pump', 'automatic-pump'])
+    for (const s of SAMPLES) expect(s.description.length, s.key).toBeLessThanOrEqual(CONFIG.limits.descriptionMax)
+  })
+
+  it('gives the pump its inlet on one side and its outlet on the other, with a switch that starts on auto', () => {
+    const pump = newPart('autoPump', 'p', 4, 4)
+    expect(portsOf(pump, GRID).map((p) => [p.id, p.x, p.y])).toEqual([
+      ['in', 3, 4],
+      ['out', 5, 4],
+    ])
+    expect(controlAtStart(pump)).toBe(true)
+    expect(pump.props).toEqual({ shutOffKPa: 520, maxFlowLMin: 45, startKPa: 150, stopDelayS: 10 })
+    // The controller box on top is part of what a click can pick.
+    expect(boundsOf(pump, GRID).maxY).toBeGreaterThan(5)
+  })
+
+  it('is read from outside, and old documents with no such part still read unchanged', () => {
+    const withPump = { ...blankDoc(), parts: [newPart('autoPump', 'p', 4, 4)] }
+    expect(parseDoc(JSON.parse(JSON.stringify(withPump)))).toEqual(withPump)
+    const broken = JSON.parse(JSON.stringify(withPump))
+    delete broken.parts[0].props.startKPa
+    expect(() => parseDoc(broken)).toThrow(DocError)
+    expect(parseDoc(JSON.parse(JSON.stringify(sampleDoc())))).toEqual(sampleDoc())
+  })
+
+  it('accepts a start pressure from 150 to 300 kPa and no other', () => {
+    const withStart = (startKPa: number) => JSON.parse(JSON.stringify({ ...blankDoc(), parts: [newPart('autoPump', 'p', 4, 4, { props: { ...CONFIG.partDefaults.autoPump, startKPa } })] }))
+    expect(() => parseDoc(withStart(150))).not.toThrow()
+    expect(() => parseDoc(withStart(300))).not.toThrow()
+    expect(() => parseDoc(withStart(149))).toThrow(DocError)
+    expect(() => parseDoc(withStart(301))).toThrow(DocError)
   })
 })

@@ -36,7 +36,9 @@ function readProps(type: PartType, raw: unknown, where: string): Part['props'] {
       if (typeof given !== 'boolean') fail(`${where}: ${key} must be true or false.`)
       out[key] = given
     } else {
-      out[key] = readNumber(given, `${where}: ${key}`, key === 'startLevelPct' ? 0 : 1e-6, key === 'startLevelPct' ? 100 : 1e7)
+      const [min, max] =
+        key === 'startLevelPct' ? [0, 100] : key === 'startKPa' ? [CONFIG.sim.controller.startKPaMin, CONFIG.sim.controller.startKPaMax] : [1e-6, 1e7]
+      out[key] = readNumber(given, `${where}: ${key}`, min, max)
     }
   }
   return out as unknown as Part['props']

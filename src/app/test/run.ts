@@ -7,7 +7,7 @@ import { CONFIG } from '../../shared/config'
 import { CONTROLLABLE, type Part, type ProjectDoc } from '../../shared/model'
 import { partLabel } from '../../shared/parts'
 import { engine, createTimeline } from '../../shared/sim'
-import type { SimState, Solution, Timeline } from '../../shared/sim/types'
+import type { ControllerEvent, SimState, Solution, Timeline } from '../../shared/sim/types'
 
 export type TankShortcut = keyof typeof CONFIG.sim.tankShortcuts
 
@@ -25,9 +25,24 @@ export interface Run {
   solved: { state: SimState; solution: Solution } | null
 }
 
+/** The starting state, with the pump controllers' first decisions (a pump may start at once). */
+function firstState(doc: ProjectDoc): { state: SimState; events: ControllerEvent[] } {
+  return engine.settle(doc, engine.initialState(doc))
+}
+
+/** Mark on the timeline what the controllers did by themselves, keeping the state at each moment. */
+function noteEvents(timeline: Timeline, events: readonly ControllerEvent[]) {
+  for (const e of events) {
+    timeline.record(e.state)
+    timeline.mark({ tS: e.tS, label: e.label, partId: e.partId, byItself: true })
+  }
+}
+
 export function startRun(doc: ProjectDoc): Run {
-  const state = engine.initialState(doc)
-  return { doc, state, timeline: createTimeline(state), speed: CONFIG.sim.defaultSpeed, playing: true, viewS: null, version: 0, solved: null }
+  const { state, events } = firstState(doc)
+  const timeline = createTimeline(state)
+  noteEvents(timeline, events)
+  return { doc, state, timeline, speed: CONFIG.sim.defaultSpeed, playing: true, viewS: null, version: 0, solved: null }
 }
 
 const runs = new WeakMap<ProjectDoc, Run>()
@@ -66,7 +81,9 @@ export function tick(run: Run, realMs: number): boolean {
   const counted = Math.min(Math.max(0, realMs), CONFIG.sim.maxFrameMs)
   const seconds = (counted / 1000) * run.speed
   if (!(seconds > 0)) return false
-  run.state = engine.advance(run.doc, run.state, seconds)
+  const { state, events } = engine.advanceWithEvents(run.doc, run.state, seconds)
+  run.state = state
+  noteEvents(run.timeline, events)
   run.timeline.record(run.state)
   changed(run)
   return true
@@ -100,6 +117,7 @@ export function togglePlay(run: Run) {
 export function changeLabel(part: Part, value: boolean): string {
   const name = partLabel(part)
   if (part.type === 'mains' || part.type === 'pump') return `${name} ${value ? 'on' : 'off'}`
+  if (part.type === 'autoPump') return `${name} ${value ? 'set to auto' : 'switched off'}`
   return `${name} ${value ? 'opened' : 'closed'}`
 }
 
@@ -108,10 +126,15 @@ export function flip(run: Run, partId: string, value?: boolean): boolean {
   if (run.viewS !== null) return false
   const part = run.doc.parts.find((p) => p.id === partId)
   if (!part || !CONTROLLABLE[part.type] || !(partId in run.state.controls)) return false
+  // A controller in failure: a click presses Reset. Power is switched in the ordinary way otherwise.
+  if (part.type === 'autoPump' && value === undefined && run.state.controllers[partId]?.failed && run.state.controls[partId]) {
+    commit(run, engine.resetController(run.state, partId), `${partLabel(part)} reset`, partId)
+    return true
+  }
   const next = value ?? !run.state.controls[partId]
-  const state = engine.setControl(run.state, partId, next)
-  if (state === run.state) return false
-  commit(run, state, changeLabel(part, next), partId)
+  const changedState = engine.setControl(run.state, partId, next)
+  if (changedState === run.state) return false
+  commit(run, changedState, changeLabel(part, next), partId)
   return true
 }
 
@@ -128,8 +151,11 @@ export function setTank(run: Run, partId: string, level: TankShortcut): boolean 
 /** Record a change the person made: the new state replaces the one kept at this moment. */
 function commit(run: Run, state: SimState, label: string, partId: string) {
   run.timeline.mark({ tS: run.state.tS, label, partId })
-  run.state = state
-  run.timeline.record(state)
+  // The controllers react at once, and what they do is marked as theirs.
+  const settled = engine.settle(run.doc, state)
+  run.state = settled.state
+  noteEvents(run.timeline, settled.events)
+  run.timeline.record(run.state)
   changed(run)
 }
 
@@ -160,8 +186,10 @@ export function backToNow(run: Run) {
 
 /** Back to the starting state set in Setup, with the history cleared. */
 export function reset(run: Run) {
-  run.state = engine.initialState(run.doc)
-  run.timeline = createTimeline(run.state)
+  const { state, events } = firstState(run.doc)
+  run.state = state
+  run.timeline = createTimeline(state)
+  noteEvents(run.timeline, events)
   run.viewS = null
   changed(run)
 }

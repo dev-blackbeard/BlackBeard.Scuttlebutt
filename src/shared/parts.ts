@@ -7,7 +7,8 @@
 //   mains        anchor at its middle; `out` one square to the right
 //   tank         anchor at the middle of its base; `inlet` at the top left corner, `outlet` at
 //                the bottom right corner. Mirroring swaps the sides. A tank does not turn.
-//   pump         anchor at its middle; `in` one square left, `out` one square right
+//   pump, autoPump  anchor at its middle; `in` one square left, `out` one square right
+//                (an autoPump is drawn with its controller box on top)
 //   valve        anchor at its middle; `a` one square left, `b` one square right
 //   checkValve   anchor at its middle; `in` one square left, `out` one square right.
 //                Water passes from `in` to `out` only.
@@ -41,6 +42,7 @@ export interface PartKind {
 export const PART_KINDS: Record<PartType, PartKind> = {
   mains: { type: 'mains', label: 'Mains', hint: 'The supply from the street', group: 'supply', turns: true },
   pump: { type: 'pump', label: 'Pump', hint: 'Pushes water from its inlet to its outlet', group: 'supply', turns: true },
+  autoPump: { type: 'autoPump', label: 'Pump with controller', hint: 'A pump that starts and stops itself', group: 'supply', turns: true },
   tank: { type: 'tank', label: 'Tank', hint: 'Fills from the top, feeds from the bottom', group: 'storage', turns: false },
   geyser: { type: 'geyser', label: 'Geyser', hint: 'Cold in, hot out', group: 'storage', turns: true },
   valve: { type: 'valve', label: 'Valve', hint: 'Opens or shuts a pipe', group: 'control', turns: true },
@@ -92,6 +94,7 @@ function localPoints(part: Part, gridM: number): LocalPoint[] {
       ]
     }
     case 'pump':
+    case 'autoPump':
     case 'checkValve':
       return [
         { id: 'in', dx: -1, dy: 0 },
@@ -149,6 +152,13 @@ export function boundsOf(part: Part, gridM: number): { minX: number; minY: numbe
       ]
       break
     }
+    case 'autoPump':
+      // The controller box sits on top, so the part is taller than a plain pump.
+      corners = [
+        [-1, -1],
+        [1, 1.7],
+      ]
+      break
     case 'geyser':
       corners = [
         [-2, -1],

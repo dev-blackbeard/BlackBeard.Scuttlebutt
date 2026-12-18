@@ -27,6 +27,8 @@ export interface CreateBody {
   description?: string
   /** What the new project starts with. Default: blank. */
   from?: 'blank' | 'sample'
+  /** With `from: 'sample'`, which sample, by its key in src/shared/sample.ts. Default: the first. */
+  sample?: string
 }
 export interface SaveBody {
   /** The version this save was based on. A stale version is refused with 409. */

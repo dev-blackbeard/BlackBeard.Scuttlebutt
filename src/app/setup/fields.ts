@@ -26,6 +26,12 @@ export const FIELDS: { [T in PartType]: FieldSpec[] } = {
     check('floatValve', 'Float valve on the inlet'),
   ],
   pump: [num('shutOffKPa', 'Shut-off pressure', 'kPa'), num('maxFlowLMin', 'Flow with the outlet open', 'L/min'), check('onAtStart', 'On when the test starts')],
+  autoPump: [
+    num('shutOffKPa', 'Shut-off pressure', 'kPa'),
+    num('maxFlowLMin', 'Flow with the outlet open', 'L/min'),
+    num('startKPa', 'Starts when the pressure falls below', 'kPa', { min: CONFIG.sim.controller.startKPaMin, max: CONFIG.sim.controller.startKPaMax }),
+    num('stopDelayS', 'Stops after the flow has stopped for', 's'),
+  ],
   valve: [check('openAtStart', 'Open when the test starts')],
   checkValve: [],
   stopper: [],

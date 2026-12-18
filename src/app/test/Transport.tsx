@@ -48,7 +48,16 @@ export function Transport({ run, state, onChange }: Props) {
         />
         <div className="test-marks" aria-hidden="false">
           {run.timeline.events.map((ev, i) => (
-            <span key={i} className="test-mark" style={{ left: `${pct(ev.tS)}%` }} title={`${R.clockText(ev.tS)}  ${ev.label}`} data-control-id={`test.mark.${i}`} data-label={ev.label} />
+            <span
+              key={i}
+              className={'test-mark' + (ev.byItself ? ' test-mark-itself' : '')}
+              style={{ left: `${pct(ev.tS)}%` }}
+              title={`${R.clockText(ev.tS)}  ${ev.label}${ev.byItself ? ' (nobody clicked)' : ''}`}
+              data-control-id={`test.mark.${i}`}
+              data-label={ev.label}
+              data-seconds={ev.tS.toFixed(2)}
+              data-by-itself={ev.byItself ? 'true' : undefined}
+            />
           ))}
         </div>
       </div>

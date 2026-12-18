@@ -5,7 +5,7 @@ import { getPlatformProxy } from 'wrangler'
 import type { ConflictResponse, ErrorResponse, ProjectListResponse, ProjectResponse } from '../../src/shared/api'
 import { CONFIG } from '../../src/shared/config'
 import { blankDoc, newPart, type ProjectDoc } from '../../src/shared/model'
-import { SAMPLE_DESCRIPTION, SAMPLE_NAME, sampleDoc } from '../../src/shared/sample'
+import { AUTO_SAMPLE_DESCRIPTION, AUTO_SAMPLE_NAME, SAMPLE_DESCRIPTION, SAMPLE_NAME, SAMPLES, autoSampleDoc, sampleDoc } from '../../src/shared/sample'
 import { createApi, type ApiBindings } from '../../worker/api'
 
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<ApiBindings>>>
@@ -44,7 +44,7 @@ afterAll(async () => {
   await proxy.dispose()
 })
 beforeEach(async () => {
-  await env.APP_DB.batch([env.APP_DB.prepare('DELETE FROM projects'), env.APP_DB.prepare('DELETE FROM sample_added')])
+  await env.APP_DB.batch([env.APP_DB.prepare('DELETE FROM projects'), env.APP_DB.prepare('DELETE FROM samples_added'), env.APP_DB.prepare('DELETE FROM sample_added')])
 })
 
 describe('health', () => {
@@ -53,32 +53,64 @@ describe('health', () => {
   })
 })
 
-describe('the sample project', () => {
-  it('is there on first visit, once', async () => {
+const sampleNames = async () => (await list()).map((p) => p.name).sort()
+const bothNames = [AUTO_SAMPLE_NAME, SAMPLE_NAME].sort()
+
+describe('the sample projects', () => {
+  it('are there on first visit, once each', async () => {
     const first = await list()
-    expect(first).toHaveLength(1)
-    expect(first[0].name).toBe(SAMPLE_NAME)
-    expect(first[0].description).toBe(SAMPLE_DESCRIPTION)
-    expect(await list()).toHaveLength(1)
+    expect(first).toHaveLength(SAMPLES.length)
+    expect(first.map((p) => p.name).sort()).toEqual(bothNames)
+    expect(first.find((p) => p.name === SAMPLE_NAME)?.description).toBe(SAMPLE_DESCRIPTION)
+    expect(first.find((p) => p.name === AUTO_SAMPLE_NAME)?.description).toBe(AUTO_SAMPLE_DESCRIPTION)
+    expect(await list()).toHaveLength(SAMPLES.length)
   })
-  it('does not come back after it is deleted', async () => {
-    const [sample] = await list()
-    expect((await send('DELETE', `/projects/${sample.id}`)).status).toBe(204)
+  it('do not come back after they are deleted', async () => {
+    for (const sample of await list()) expect((await send('DELETE', `/projects/${sample.id}`)).status).toBe(204)
     expect(await list()).toEqual([])
     expect(await list()).toEqual([])
   })
-  it('can be added again by hand', async () => {
-    const [sample] = await list()
-    await send('DELETE', `/projects/${sample.id}`)
-    const again = await created({ name: '', from: 'sample' })
-    expect(again.name).toBe(SAMPLE_NAME)
-    expect(again.description).toBe(SAMPLE_DESCRIPTION)
-    expect(again.doc).toEqual(sampleDoc())
-    expect(await list()).toHaveLength(1)
+  it('can be added again by hand, either one', async () => {
+    for (const sample of await list()) await send('DELETE', `/projects/${sample.id}`)
+    const first = await created({ name: '', from: 'sample' })
+    expect(first.name).toBe(SAMPLE_NAME)
+    expect(first.description).toBe(SAMPLE_DESCRIPTION)
+    expect(first.doc).toEqual(sampleDoc())
+    const second = await created({ name: '', from: 'sample', sample: 'automatic-pump' })
+    expect(second.name).toBe(AUTO_SAMPLE_NAME)
+    expect(second.description).toBe(AUTO_SAMPLE_DESCRIPTION)
+    expect(second.doc).toEqual(autoSampleDoc())
+    expect(await sampleNames()).toEqual(bothNames)
   })
-  it('is not added later if the first thing done was making a project from it', async () => {
-    await created({ name: 'Mine', from: 'sample' })
-    expect(await list()).toHaveLength(1)
+  it('refuse a sample that does not exist', async () => {
+    expect((await create({ name: 'x', from: 'sample', sample: 'nope' })).status).toBe(400)
+    expect((await create({ name: 'x', from: 'sample', sample: 7 })).status).toBe(400)
+  })
+  it('are not added later if the first thing done was making a project from one', async () => {
+    await created({ name: 'Mine', from: 'sample', sample: 'automatic-pump' })
+    // The one made by hand counts as that sample being added; the other is still added by the list.
+    expect(await sampleNames()).toEqual(['Mine', SAMPLE_NAME].sort())
+    expect(await list()).toHaveLength(2)
+  })
+  it('add only the new sample to a database that already had the first one', async () => {
+    // A database from before the second sample: the old table holds its one mark. Apply the migration again from there.
+    await env.APP_DB.batch([env.APP_DB.prepare('DROP TABLE samples_added'), env.APP_DB.prepare("INSERT INTO sample_added (id, added_at) VALUES (1, '2029-01-01T00:00:00.000Z')")])
+    const migration = readFileSync('migrations/0003_samples_added.sql', 'utf8').replace(/^--.*$/gm, '')
+    await env.APP_DB.batch(
+      migration
+        .split(';')
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .map((x) => env.APP_DB.prepare(x)),
+    )
+    const marks = await env.APP_DB.prepare('SELECT sample_key, added_at FROM samples_added').all<{ sample_key: string; added_at: string }>()
+    expect(marks.results).toEqual([{ sample_key: 'tank-and-pump', added_at: '2029-01-01T00:00:00.000Z' }])
+    // The first sample is not added again, even though no project of that name is there; the second is, once.
+    expect(await sampleNames()).toEqual([AUTO_SAMPLE_NAME])
+    expect(await sampleNames()).toEqual([AUTO_SAMPLE_NAME])
+    const [auto] = await list()
+    await send('DELETE', `/projects/${auto.id}`)
+    expect(await list()).toEqual([])
   })
 })
 
@@ -146,7 +178,7 @@ describe('list', () => {
     const saved = await send('PUT', `/projects/${a.id}`, { version: 1, description: 'touched' })
     expect(saved.status).toBe(200)
     const projects = await list()
-    expect(projects.map((p) => p.name)).toEqual(['A', 'B', SAMPLE_NAME])
+    expect(projects.map((p) => p.name)).toEqual(['A', 'B', SAMPLE_NAME, AUTO_SAMPLE_NAME])
     expect(projects[0]).not.toHaveProperty('doc')
     expect(b.version).toBe(1)
   })

@@ -35,6 +35,7 @@
 .app .test-scrubber { width: 100%; margin: 0; padding: 0; background: transparent; border: none; accent-color: var(--text); position: relative; z-index: 1; }
 .test-marks { position: absolute; left: 8px; right: 8px; top: 0; bottom: 0; pointer-events: none; }
 .test-mark { position: absolute; top: 2px; bottom: 2px; width: 6px; margin-left: -3px; background: var(--warning); border-radius: 2px; pointer-events: auto; z-index: 2; opacity: 0.9; }
+.test-mark-itself { background: var(--water); }
 .test-mark:hover { opacity: 1; box-shadow: 0 0 0 2px var(--text); }
 .test-note { flex: none; margin: 0; padding: 0 var(--s3) var(--s2); font-size: 12px; }
 

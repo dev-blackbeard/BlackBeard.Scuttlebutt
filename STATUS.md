@@ -8,6 +8,7 @@
 | 3. Setup tab | Done: the drawing, the parts panel, drag, join, junction, inline fit, settings, loose ends ([hand-over](docs/handover/setup.md)) |
 | 4. Test tab | Done: the live run on the drawing, switches, tank shortcuts, speeds, the scrubber, findings in plain words ([hand-over](docs/handover/test.md)) |
 | 5. Sample tuned, browser test, deploy | Done: `npm run test:e2e` walks the main story in a browser (8 steps); version 1 is deployed |
+| 6. Pump with a controller | Done on branch `claude/v1-autopump`, not deployed: the new part, shut-in water that keeps its pressure, a second sample, the browser test has 13 steps ([hand-over](docs/handover/autopump.md)) |
 
 ## What works today
 
@@ -17,6 +18,8 @@
 - The shared model, each part's connection points, reading a document from outside, and the sample project as data, with tests.
 - The Setup tab: build a system by dragging parts and clicking to join them.
 - The Test tab: the system runs live. Click the mains, the pump, valves and taps to switch them; click a tank to set its level; speed time up to 600x; drag the scrubber back and carry on from any earlier moment. Findings say in plain words what the water is doing and what is wrong.
+- A pump with a controller: it starts itself when the pressure falls and stops itself when the flow has stopped; the second sample ("House with automatic pump") tells the story; "Add a sample project" lets the person choose.
+- Water shut in with no way out keeps its pressure and is drawn as still.
 - BlackBeard branding: the mark in the header, on the password page and in the browser tab, and a splash when the app opens (`?splash` shows it again).
 - The public check on every commit and push.
 
@@ -24,6 +27,5 @@
 
 - No pass or fail checks on pressure at the geyser and showers yet (SPEC section 9). The pressures are shown; nothing judges them.
 - The geyser is a pass-through: its volume and heating are not modelled.
-- A short pipe shut in between a pump that is off and its closed check valve is reported as having no water reaching it. It is harmless, and it clears when the pump runs.
 - The Test tab's view starts at the fitted drawing each time the tab opens; pan and zoom are not remembered.
 - `?diagramDemo` in the address still shows the drawing's development page.

@@ -31,6 +31,9 @@
 .dg-symbol .dg-faint { stroke: var(--text-3); stroke-width: 0.05; }
 .dg-symbol .dg-ground-mark { stroke: var(--text-3); stroke-width: 0.05; stroke-dasharray: 0.12 0.12; }
 .dg-symbol .dg-float { fill: var(--control); stroke-width: 0.05; }
+.dg-symbol .dg-light-run { fill: var(--water); }
+.dg-symbol .dg-light-warn { fill: var(--warning); stroke: var(--warning); }
+.dg-symbol .dg-box-warn { stroke: var(--warning); }
 .dg-symbol .dg-dim { opacity: 0.5; }
 .dg-symbol .dg-bar { stroke: var(--warning); stroke-width: 0.1; }
 .dg-symbol .dg-tank-water { fill: var(--water-still); stroke: none; opacity: 0.85; }

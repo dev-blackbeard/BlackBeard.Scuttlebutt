@@ -4,7 +4,7 @@ import { Hono, type Context } from 'hono'
 import { CONFIG } from '../src/shared/config'
 import type { ConflictResponse, CreateBody, ErrorResponse, HealthResponse, ProjectListResponse, ProjectResponse, SaveBody } from '../src/shared/api'
 import { blankDoc, type Project, type ProjectSummary } from '../src/shared/model'
-import { SAMPLE_DESCRIPTION, SAMPLE_NAME, sampleDoc } from '../src/shared/sample'
+import { SAMPLES, sampleByKey } from '../src/shared/sample'
 import { DocError, parseDoc } from '../src/shared/validate'
 
 export interface ApiBindings {
@@ -95,18 +95,24 @@ export function createApi(deps: ApiDeps) {
 
   const insert = (db: D1Database, id: string, name: string, description: string, docText: string, at: string) =>
     db.prepare('INSERT INTO projects (id, name, description, doc, version, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)').bind(id, name, description, docText, at, at)
-  const markSample = (db: D1Database, at: string) => db.prepare('INSERT OR IGNORE INTO sample_added (id, added_at) VALUES (1, ?)').bind(at)
+  const markSample = (db: D1Database, key: string, at: string) => db.prepare('INSERT OR IGNORE INTO samples_added (sample_key, added_at) VALUES (?, ?)').bind(key, at)
 
-  /** The sample is added the first time the list is asked for, and never by itself again. */
-  async function addSampleOnce(db: D1Database) {
-    const seen = await db.prepare('SELECT id FROM sample_added WHERE id = 1').first()
-    if (seen || (await count(db)) >= CONFIG.limits.maxProjects) return
-    const at = stamp()
-    try {
-      // The marker has no OR IGNORE here: if another request got in first, the batch is undone.
-      await db.batch([db.prepare('INSERT INTO sample_added (id, added_at) VALUES (1, ?)').bind(at), insert(db, deps.newId(), SAMPLE_NAME, SAMPLE_DESCRIPTION, JSON.stringify(sampleDoc()), at)])
-    } catch {
-      // Lost the race: the sample was added by the other request.
+  /** Each sample is added once per database, the first time the list is asked for after it exists, and never by itself again. */
+  async function addSamplesOnce(db: D1Database) {
+    const { results } = await db.prepare('SELECT sample_key FROM samples_added').all<{ sample_key: string }>()
+    const seen = new Set(results.map((r) => r.sample_key))
+    for (const sample of SAMPLES) {
+      if (seen.has(sample.key) || (await count(db)) >= CONFIG.limits.maxProjects) continue
+      const at = stamp()
+      try {
+        // The marker has no OR IGNORE here: if another request got in first, the batch is undone.
+        await db.batch([
+          db.prepare('INSERT INTO samples_added (sample_key, added_at) VALUES (?, ?)').bind(sample.key, at),
+          insert(db, deps.newId(), sample.name, sample.description, JSON.stringify(sample.doc()), at),
+        ])
+      } catch {
+        // Lost the race: the sample was added by the other request.
+      }
     }
   }
 
@@ -114,7 +120,7 @@ export function createApi(deps: ApiDeps) {
 
   api.get('/projects', async (c) => {
     const db = c.env.APP_DB
-    await addSampleOnce(db)
+    await addSamplesOnce(db)
     const { results } = await db.prepare('SELECT id, name, description, version, created_at, updated_at FROM projects ORDER BY updated_at DESC, created_at DESC, id').all<Row>()
     return c.json<ProjectListResponse>({ projects: results.map(summaryOf) })
   })
@@ -123,16 +129,18 @@ export function createApi(deps: ApiDeps) {
     const db = c.env.APP_DB
     const body = (await readBody(c)) as Partial<Record<keyof CreateBody, unknown>>
     const from = body.from ?? 'blank'
-    if (from !== 'blank' && from !== 'sample') throw badRequest('Start from a blank project or from the sample.')
-    const sample = from === 'sample'
-    const name = sample && (body.name === undefined || (typeof body.name === 'string' && !body.name.trim())) ? SAMPLE_NAME : readName(body.name)
-    const description = body.description === undefined ? (sample ? SAMPLE_DESCRIPTION : '') : readDescription(body.description)
+    if (from !== 'blank' && from !== 'sample') throw badRequest('Start from a blank project or from a sample.')
+    // Which sample: the one named by its key, and the first when none is named.
+    const sample = from === 'sample' ? (body.sample === undefined ? SAMPLES[0] : typeof body.sample === 'string' ? sampleByKey(body.sample) : undefined) : null
+    if (sample === undefined) throw badRequest('There is no such sample.')
+    const name = sample && (body.name === undefined || (typeof body.name === 'string' && !body.name.trim())) ? sample.name : readName(body.name)
+    const description = body.description === undefined ? (sample ? sample.description : '') : readDescription(body.description)
     await checkRoom(db)
-    const { text } = readDoc(sample ? sampleDoc() : blankDoc())
+    const { text } = readDoc(sample ? sample.doc() : blankDoc())
     const id = deps.newId()
     const at = stamp()
-    // Making a project from the sample counts as the sample having been added.
-    await db.batch([insert(db, id, name, description, text, at), markSample(db, at)])
+    // Making a project from a sample counts as that sample having been added.
+    await db.batch(sample ? [insert(db, id, name, description, text, at), markSample(db, sample.key, at)] : [insert(db, id, name, description, text, at)])
     return c.json<ProjectResponse>({ project: projectOf((await find(db, id))!) }, 201)
   })
 
