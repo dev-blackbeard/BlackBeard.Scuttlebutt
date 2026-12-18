@@ -42,7 +42,7 @@ Everything that is open or shut is remembered on the device: the tab rail, the f
 
 - Opens a project on Test (`Projects.tsx` links to `/test`; `App.tsx` also redirects a bare project address).
 - Top bar: back arrow, the project name (tap to rename), saved state, and a menu with Test, Setup (view only), Projects and Log out. The brand name is dropped from the bar inside a project to make room.
-- Drawing: the whole screen between the bar and the transport. Zoom out, zoom in and Fit are 48 px buttons at the top left, where neither the bottom sheet nor the right-hand sheet covers them. Fit runs when the tab opens.
+- Drawing: the whole screen between the bar and the transport. Zoom out, zoom in and Fit are 48 px buttons at the top left, where neither the bottom sheet nor the right-hand sheet covers them. A drawing too big to read when fitted opens at a readable size (`viewToOpen`: height fits, at most 15 px a square, left end, ground in view); Fit shows the whole drawing.
 - Touch: one finger pans, two pinch about their midpoint, a tap is a click. The page does not scroll or zoom under the drawing (`touch-action: none` on the drawing, `overscroll-behavior: none` on the page, `100dvh`, safe-area padding).
 - Transport: row one is Play or Pause (icon), a speed select, the clock, Reset and "?"; row two is the scrubber alone with a 28 px thumb in a 48 px target. When looking back, row one becomes Continue, Now, Reset, "?".
 - Findings sheet: one line when shut (counts and the most serious finding, or the pinned one); a tap or a drag up opens it to half the window as a scrolling list; a tap on a finding pins it and shuts the sheet to the line. On its side it is a side sheet from the right (a small chip when shut). It overlays the drawing and never resizes it.
@@ -50,9 +50,17 @@ Everything that is open or shut is remembered on the device: the tab rail, the f
 - Setup on a phone: the drawing read-only with pan and zoom, and "Editing needs a wider screen."
 - Project list: one column of cards, each with a 48 px name link and three equal buttons. The sign-in page (`worker/gate.ts`) fits 360 px, with 16 px / 48 px fields. The splash picks a tall stage on a portrait window so the name is large and not cut off.
 
+## Text on the drawing, and the opening view
+
+- `planLabels` (in `Diagram.tsx`) no longer keeps every readout. Names, readouts, lengths, house name and "Ground" claim room in priority order and anything that would sit on other text is left out until zoomed in; a tapped or hovered part is always written on a backing. Order and sources: DECISIONS 18.
+- `viewToOpen` gives the phone opening view; `CONFIG.drawing.comfortablePxPerSquare` is 15 (smallest scale at which the made-up whole-house drawing in `tests/fixtures/dense-house.json` shows all text).
+- Tests: `tests/unit/labels.test.ts` (no two boxes intersect at fourteen zooms; priority; everything back when zoomed in; the 15 is the least that works), `tests/unit/diagram.test.ts` (opening view), e2e step 15 (the whole house at 390 x 844, 844 x 390 and 1280 x 720: no two text boxes intersect as opened, at Fit and at twelve zoom steps; opening scale and ground in view on a phone; a clicked part is named) and step 13 (the sample opens at 15 px a square with the left end and ground in view; Fit shows more).
+- Small fixes: a wrapped project name on the phone list keeps a 48 px target with normal line spacing; the zoom buttons all have the same backing plate.
+- New pictures: `test-whole-house-opening-390x844.png`, `test-whole-house-fit-390x844.png`; the phone pictures were retaken (the whole-house one is the made-up fixture).
+
 ## Checks
 
-- `npm run check:public`, `npm run typecheck`, `npm test` (305 tests), `npm run test:e2e` (19 steps) pass.
+- `npm run check:public`, `npm run typecheck`, `npm test` (313 tests), `npm run test:e2e` (20 steps) pass.
 - New browser steps: 12 (wide: the drawing's box does not change when findings change, the transport bar keeps its height, panel collapse with the keyboard and Escape, remembered after a reload, help opens and closes, Setup tiles, no permanent help line); 13 (phone, 390 x 844, real touch events through the browser's debugging protocol: open the sample on Test, finger-sized targets, text size, mains off by a tap a little off centre, a tap open, flow, finding in the collapsed sheet, open sheet about half the screen, tap a finding, drag the handle, zoom button, pinch, pan not a tap, Fit, tank level by touch, drag the scrubber, Continue, Setup read-only, Log out in the menu; the drawing's box is compared throughout); 14 (844 x 390: side sheet, box unchanged).
 - One thing the browser does on its own: a tap sent straight after a scripted drag gets no click, so the test waits 0.7 s between them. Real fingers do not do this.
 - Keyboard on a wide screen: the panels' toggles have names ("Hide findings", "Show settings"...) and `aria-expanded`; Escape inside an open panel shuts it and returns focus to its toggle; Escape closes help, the phone menu and the sheet; focus rings are the existing white outline.
@@ -63,5 +71,5 @@ Everything that is open or shut is remembered on the device: the tab rail, the f
 - Safe-area insets and the browser bars cannot be exercised here; the CSS is in place (`viewport-fit=cover`, `env(safe-area-inset-*)`, `dvh`) and untested on a real phone. Real-device check wanted: iPhone Safari (notch, home bar, field zoom) and Android Chrome (pinch, scrubber).
 - No manifest or home-screen icon (the optional last item): not started.
 - Touch editing in Setup is not built, as asked.
-- The sample drawing is wide, so on a portrait phone "Fit" makes it small; labels crowd until zoomed. Zooming works; a different Fit for phones (fit the height, start at the left) could be tried.
+- On a phone the whole-drawing view of a big house is small (text is hidden by the label planner until zoomed in). That is the intended overview; the opening view is the readable one.
 - Changes outside the layout files: `src/shared/config.ts` (new `layout` block and two drawing values), `worker/gate.ts` (the sign-in page's CSS and viewport), `index.html` (the viewport), `src/app/diagram/Diagram.tsx` (pointer handling, fit), `src/app/brand/Splash.tsx`.

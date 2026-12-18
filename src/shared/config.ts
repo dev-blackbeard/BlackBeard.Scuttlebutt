@@ -132,6 +132,9 @@ export const CONFIG = {
     nameGapSquares: 0.3,
     nameClearSquares: 0.1,
     lengthFontPx: 11,
+    /** While fingers are down, names and readouts are re-planned at most this often, in ms. */
+    replanMs: 100,
+    comfortablePxPerSquare: 15,
     /** Pipe lengths are hidden when the drawing is zoomed out further than this. */
     lengthsMinZoom: 0.3,
     /** Moving water: dash speed grows with flow between these, in grid squares per second. */

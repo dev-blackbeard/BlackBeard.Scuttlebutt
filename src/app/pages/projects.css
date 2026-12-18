@@ -17,7 +17,7 @@
 .app.is-compact .project-table thead { display: none; }
 .app.is-compact .project-table tr { display: grid; grid-template-columns: 1fr; gap: var(--s1); padding: var(--s3); margin-bottom: var(--s2); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-panel); }
 .app.is-compact .project-table td { display: block; padding: 0; border: none; white-space: normal; }
-.app.is-compact .project-cell-name a { display: block; font-size: 18px; padding: var(--s1) 0; min-height: var(--target-touch); line-height: calc(var(--target-touch) - 2 * var(--s1)); }
+.app.is-compact .project-cell-name a { display: flex; align-items: center; font-size: 18px; line-height: 1.25; padding: var(--s1) 0; min-height: var(--target-touch); }
 .app.is-compact .project-cell-description { max-width: none; white-space: normal; }
 .app.is-compact .row-actions { display: flex; gap: var(--s2); text-align: left; margin-top: var(--s1); }
 .app.is-compact .row-actions button { flex: 1; margin: 0; }
