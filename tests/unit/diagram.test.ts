@@ -4,7 +4,7 @@ import { CONFIG } from '../../src/shared/config'
 import { blankDoc, newPart } from '../../src/shared/model'
 import { sampleDoc } from '../../src/shared/sample'
 import { demoProps } from '../../src/app/diagram/DiagramDemo'
-import { drawingBox, planLabels, viewToFit, wrapName } from '../../src/app/diagram/Diagram'
+import { drawingBox, planLabels, viewToFit, viewToOpen, wrapName } from '../../src/app/diagram/Diagram'
 
 describe('the view', () => {
   it('boxes the whole drawing, parts and pipe corners', () => {
@@ -67,6 +67,34 @@ describe('labels', () => {
     expect(plan.names.has('j-in')).toBe(false)
     expect(plan.names.has('v-mains')).toBe(true)
     expect(plan.lengths.size).toBe(0)
+  })
+})
+
+describe('the opening view', () => {
+  const S = CONFIG.drawing.pxPerSquare
+  const box = { minX: 1, minY: 0, maxX: 100, maxY: 28 }
+
+  it('opens a big drawing on a phone at the comfortable scale, from its left end, ground in view', () => {
+    const W = 390
+    const H = 640
+    const v = viewToOpen(box, W, H)
+    expect(S * v.k).toBeCloseTo(CONFIG.drawing.comfortablePxPerSquare, 5)
+    // The left end of the drawing is on the screen, and so is the ground (y = 0) and the top.
+    expect(v.x + box.minX * S * v.k).toBeGreaterThanOrEqual(0)
+    expect(v.x + box.minX * S * v.k).toBeLessThan(W * 0.2)
+    expect(v.y - 0 * S * v.k).toBeLessThanOrEqual(H)
+    expect(v.y - box.maxY * S * v.k).toBeGreaterThanOrEqual(0)
+    // And it is larger than the whole drawing in the window.
+    expect(v.k).toBeGreaterThan(viewToFit(box, W, H).k * 2)
+  })
+
+  it('never opens larger than the window can hold top to bottom, nor smaller than the whole drawing', () => {
+    const short = viewToOpen(box, 844, 280)
+    expect(short.y - box.maxY * S * short.k).toBeGreaterThanOrEqual(0)
+    expect(short.y).toBeLessThanOrEqual(280)
+    expect(short.k).toBeGreaterThanOrEqual(viewToFit(box, 844, 280).k)
+    const small = { minX: 0, minY: 0, maxX: 10, maxY: 6 }
+    expect(viewToOpen(small, 390, 640)).toEqual(viewToFit(small, 390, 640))
   })
 })
 

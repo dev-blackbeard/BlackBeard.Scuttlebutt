@@ -42,6 +42,7 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, 
 import { CONFIG } from '../../shared/config'
 import type { GridPoint, Part, PortRef, ProjectDoc } from '../../shared/model'
 import { boundsOf, houseSquares, looseEnds, partLabel, pipeLengthM, pipePath, portKey, portsOf } from '../../shared/parts'
+import { useLayout } from '../layout/useLayout'
 import { PlacedSymbol, type PartVisual } from './symbols'
 import './diagram.css'
 
@@ -146,6 +147,26 @@ export function viewToFit(box: { minX: number; minY: number; maxX: number; maxY:
   return { x: pad.left + availW / 2 - cx * S * k, y: pad.top + availH / 2 + cy * S * k, k }
 }
 
+/**
+ * The view a drawing opens on. A small drawing opens as "fit" does. A big one, on a screen where
+ * fitting it all would make the text unreadable, opens at the comfortable scale: no larger than the
+ * whole drawing's height fills the window, never smaller than the whole drawing. It starts at the
+ * left end, with the ground in view, and the person pans along.
+ */
+export function viewToOpen(box: { minX: number; minY: number; maxX: number; maxY: number } | null, width: number, height: number): View {
+  const whole = viewToFit(box, width, height)
+  if (!box) return whole
+  const m = D.fitMarginSquares
+  const padTop = D.fitPadPx.top
+  const padBottom = D.fitPadPx.bottom
+  const heightK = clampZoom(Math.max(40, height - padTop - padBottom) / ((box.maxY - box.minY + 2 * m) * S))
+  const k = Math.max(whole.k, Math.min(heightK, D.comfortablePxPerSquare / S))
+  if (k <= whole.k * 1.001) return whole
+  const padLeft = Math.min(D.fitPadPx.left, width * 0.12)
+  const cy = (box.minY + box.maxY) / 2
+  return { x: padLeft - (box.minX - 1) * S * k, y: padTop + Math.max(40, height - padTop - padBottom) / 2 + cy * S * k, k }
+}
+
 function hitOf(target: EventTarget | null): Hit {
   const el = target instanceof Element ? target.closest('[data-hit]') : null
   if (!el) return { kind: 'background' }
@@ -199,7 +220,7 @@ export function wrapName(name: string, max = 16): string[] {
 }
 
 /** A box in grid squares, y up. */
-interface Box {
+export interface Box {
   x0: number
   y0: number
   x1: number
@@ -214,6 +235,18 @@ export interface NamePlace {
   y: number
   /** 'middle': centred on x. 'start': begins at x. 'end': finishes at x. */
   anchor: 'middle' | 'start' | 'end'
+  /** Size of the text on the screen, in pixels, for the backing behind it. */
+  wPx: number
+  hPx: number
+  /** Kept although it has no room: it is drawn on a backing, over what is near it. */
+  forced?: boolean
+}
+/** Where a part's readout is written, and on which side of the part. */
+export interface ReadoutPlace {
+  side: 'right' | 'above' | 'below'
+  wPx: number
+  hPx: number
+  forced?: boolean
 }
 
 /** Does the straight piece of pipe from a to b touch the box? */
@@ -240,25 +273,49 @@ function segmentTouches(a: GridPoint, b: GridPoint, box: Box): boolean {
   return true
 }
 
+type Bounds = { minX: number; minY: number; maxX: number; maxY: number }
+/** The box a readout fills on a side of its part, in squares (y up). `w` and `h` are in squares. */
+function readoutBox(side: ReadoutPlace['side'], b: Bounds, w: number, h: number): Box {
+  const x0 = side === 'right' ? b.maxX + 0.25 : (b.minX + b.maxX) / 2 - w / 2
+  const y1 = side === 'right' ? b.maxY : side === 'above' ? b.maxY + 0.2 + h : b.minY - 1.4
+  return { x0, y0: y1 - h, x1: x0 + w, y1 }
+}
+
 /**
- * Which names and lengths have room to be written at this zoom, and where each name goes. Text
- * keeps its size on the screen, so zoomed out there is not room for all of it: a label that would
- * sit on another label or on another part is left out until the drawing is zoomed in. Readouts are
- * always kept.
+ * Which names, readouts and lengths have room to be written at this zoom, and where each goes.
+ * Text keeps its size on the screen, so zoomed out there is not room for all of it. This is the
+ * rule map programs use for place names: labels claim room in order of importance, and a label
+ * that would sit on one already placed is left out until the drawing is zoomed in. Text is never
+ * drawn over other text.
  *
- * A name goes under its part. If that spot is taken (another part or name is there) or a pipe
+ * The order of claim: readouts of the parts in `firstIds` (picked, pinned, or named by a warning)
+ * and of any part with a warning; then the other readouts; then names (those of `firstIds`
+ * first, then the biggest parts); then pipe lengths. A part in `firstIds` is always written, on a
+ * backing, even where there is no room: it is the one the person is looking at.
+ *
+ * A name goes under its part. If that spot is taken (another part or text is there) or a pipe
  * runs through it, the name tries the right of the part, then the left, then above. It only sits
- * on a pipe when every spot beside the part is taken as well. A house outline is a picture behind
- * the rest: it never blocks a name, and its own name is written inside it.
+ * on a pipe when every spot beside the part is taken as well. A readout tries the side it asks
+ * for, then the others. A house outline is a picture behind the rest: it never blocks a name, and
+ * its own name is written inside it.
  */
-export function planLabels(doc: ProjectDoc, k: number, readouts: Record<string, Readout> | undefined, firstIds: readonly string[], wantLengths: boolean): { names: Map<string, NamePlace>; lengths: Set<string> } {
+export function planLabels(
+  doc: ProjectDoc,
+  k: number,
+  readouts: Record<string, Readout> | undefined,
+  firstIds: readonly string[],
+  wantLengths: boolean,
+): { names: Map<string, NamePlace>; readouts: Map<string, ReadoutPlace>; lengths: Set<string>; boxes: Box[] } {
   const sq = 1 / (S * k)
+  const padPx = 2
   const placed: Box[] = []
   const solid = doc.parts.filter((p) => p.type !== 'house')
   const bounds = new Map(doc.parts.map((p) => [p.id, boundsOf(p, doc.gridM)]))
   const names = new Map<string, NamePlace>()
+  const readoutPlaces = new Map<string, ReadoutPlace>()
   const lengths = new Set<string>()
   const lineH = D.labelFontPx + 2
+  const textW = (chars: number) => chars * CHAR_PX + 2 * padPx
   // Pipes are in the way of a name: each leg, as a thin box round it.
   const legs: [GridPoint, GridPoint, number][] = []
   for (const pipe of doc.pipes) {
@@ -266,43 +323,71 @@ export function planLabels(doc: ProjectDoc, k: number, readouts: Record<string, 
     for (let i = 1; path && i < path.length; i++) legs.push([path[i - 1], path[i], D.pipeWidthSquares[pipe.size] / 2 + D.nameClearSquares])
   }
   const onPipe = (box: Box) => legs.some(([a, b, r]) => segmentTouches(a, b, { x0: box.x0 - r, y0: box.y0 - r, x1: box.x1 + r, y1: box.y1 + r }))
+  const textFree = (box: Box) => !placed.some((o) => overlaps(box, o))
   const free = (box: Box, ownId?: string) =>
-    !placed.some((o) => overlaps(box, o)) && !solid.some((p) => p.id !== ownId && overlaps(box, { x0: bounds.get(p.id)!.minX, y0: bounds.get(p.id)!.minY, x1: bounds.get(p.id)!.maxX, y1: bounds.get(p.id)!.maxY }))
-  for (const [id, r] of Object.entries(readouts ?? {})) {
-    const b = bounds.get(id)
-    if (!b) continue
-    const w = Math.max(...r.lines.map((l) => l.length)) * CHAR_PX * sq
-    const h = r.lines.length * lineH * sq
-    const side = r.side ?? 'right'
-    const x0 = side === 'right' ? b.maxX + 0.25 : (b.minX + b.maxX) / 2 - w / 2
-    const y1 = side === 'right' ? b.maxY : side === 'above' ? b.maxY + 0.2 + h : b.minY - 1.4
-    placed.push({ x0, y0: y1 - h, x1: x0 + w, y1 })
+    textFree(box) && !solid.some((p) => p.id !== ownId && overlaps(box, { x0: bounds.get(p.id)!.minX, y0: bounds.get(p.id)!.minY, x1: bounds.get(p.id)!.maxX, y1: bounds.get(p.id)!.maxY }))
+
+  // A house's name is always written, so it claims its room first.
+  for (const part of doc.parts) {
+    if (part.type !== 'house') continue
+    const b = bounds.get(part.id)!
+    const { heightSq } = houseSquares(part, doc.gridM)
+    const w = textW((part.name.trim() || 'House').length * 1.1) * sq
+    const h = (D.labelFontPx + 4) * sq
+    const y1 = b.minY + heightSq - 0.4
+    placed.push({ x0: b.minX + 0.5, y0: y1 - h, x1: b.minX + 0.5 + w, y1 })
   }
+
+  // Readouts: the ones that matter most first.
+  const first = new Set(firstIds)
+  const wanted = Object.entries(readouts ?? {}).filter(([id]) => bounds.has(id))
+  const rank = ([id, r]: [string, Readout]) => (first.has(id) ? 0 : r.tone === 'warning' ? 1 : 2)
+  wanted.sort((x, y) => rank(x) - rank(y))
+  for (const [id, r] of wanted) {
+    const b = bounds.get(id)!
+    const wPx = textW(Math.max(...r.lines.map((l) => l.length)))
+    const hPx = r.lines.length * lineH + 2 * padPx
+    const want = r.side ?? 'right'
+    const sides: ReadoutPlace['side'][] = [want, ...(['right', 'above', 'below'] as const).filter((s) => s !== want)]
+    const fits = sides.find((s) => textFree(readoutBox(s, b, wPx * sq, hPx * sq)))
+    const forced = !fits && first.has(id)
+    const side = fits ?? (forced ? want : undefined)
+    if (!side) continue
+    readoutPlaces.set(id, { side, wPx, hPx, forced })
+    placed.push(readoutBox(side, b, wPx * sq, hPx * sq))
+  }
+
+  // Names: the ones asked for first, then the biggest parts.
   const area = (id: string) => (bounds.get(id)!.maxX - bounds.get(id)!.minX) * (bounds.get(id)!.maxY - bounds.get(id)!.minY)
   const order = solid
     .filter((p) => p.type !== 'junction' || p.name.trim())
-    .sort((a, b) => Number(firstIds.includes(b.id)) - Number(firstIds.includes(a.id)) || area(b.id) - area(a.id))
+    .sort((a, b) => Number(first.has(b.id)) - Number(first.has(a.id)) || area(b.id) - area(a.id))
   for (const part of order) {
     const b = bounds.get(part.id)!
     const lines = wrapName(partLabel(part))
-    const w = Math.max(...lines.map((l) => l.length)) * CHAR_PX * sq
-    const h = lines.length * (D.labelFontPx + 1) * sq
+    const wPx = textW(Math.max(...lines.map((l) => l.length)))
+    const hPx = lines.length * (D.labelFontPx + 1) + 2 * padPx
+    const w = wPx * sq
+    const h = hPx * sq
     const cx = (b.minX + b.maxX) / 2
     const cy = (b.minY + b.maxY) / 2
     const gap = D.nameGapSquares
     // Below, right, left, above.
     const spots: { place: NamePlace; box: Box }[] = [
-      { place: { x: cx, y: b.minY - 0.4, anchor: 'middle' }, box: { x0: cx - w / 2, y0: b.minY - 0.4 - h - 0.1, x1: cx + w / 2, y1: b.minY - 0.4 } },
-      { place: { x: b.maxX + gap, y: cy + h / 2, anchor: 'start' }, box: { x0: b.maxX + gap, y0: cy - h / 2, x1: b.maxX + gap + w, y1: cy + h / 2 } },
-      { place: { x: b.minX - gap, y: cy + h / 2, anchor: 'end' }, box: { x0: b.minX - gap - w, y0: cy - h / 2, x1: b.minX - gap, y1: cy + h / 2 } },
-      { place: { x: cx, y: b.maxY + 0.4 + h, anchor: 'middle' }, box: { x0: cx - w / 2, y0: b.maxY + 0.4, x1: cx + w / 2, y1: b.maxY + 0.4 + h } },
+      { place: { x: cx, y: b.minY - 0.4, anchor: 'middle', wPx, hPx }, box: { x0: cx - w / 2, y0: b.minY - 0.4 - h - 0.1, x1: cx + w / 2, y1: b.minY - 0.4 } },
+      { place: { x: b.maxX + gap, y: cy + h / 2, anchor: 'start', wPx, hPx }, box: { x0: b.maxX + gap, y0: cy - h / 2, x1: b.maxX + gap + w, y1: cy + h / 2 } },
+      { place: { x: b.minX - gap, y: cy + h / 2, anchor: 'end', wPx, hPx }, box: { x0: b.minX - gap - w, y0: cy - h / 2, x1: b.minX - gap, y1: cy + h / 2 } },
+      { place: { x: cx, y: b.maxY + 0.4 + h, anchor: 'middle', wPx, hPx }, box: { x0: cx - w / 2, y0: b.maxY + 0.4, x1: cx + w / 2, y1: b.maxY + 0.4 + h } },
     ]
-    const forced = firstIds.includes(part.id)
+    const forced = first.has(part.id)
     // Off the pipes if there is a spot for it; on a pipe only as a last resort.
-    const spot = spots.find((s) => free(s.box, part.id) && !onPipe(s.box)) ?? spots.find((s) => free(s.box, part.id)) ?? (forced ? spots[0] : undefined)
+    const spot = spots.find((s) => free(s.box, part.id) && !onPipe(s.box)) ?? spots.find((s) => free(s.box, part.id))
     if (spot) {
       names.set(part.id, spot.place)
       placed.push(spot.box)
+    } else if (forced) {
+      names.set(part.id, { ...spots[0].place, forced: true })
+      placed.push(spots[0].box)
     }
   }
   if (wantLengths && k >= D.lengthsMinZoom) {
@@ -310,8 +395,8 @@ export function planLabels(doc: ProjectDoc, k: number, readouts: Record<string, 
       const path = pipePath(doc, pipe)
       if (!path) continue
       const { at, level } = midpoint(path)
-      const w = formatLength(pipeLengthM(doc, pipe)).length * CHAR_PX * sq
-      const h = (D.lengthFontPx + 2) * sq
+      const w = (formatLength(pipeLengthM(doc, pipe)).length * CHAR_PX + 2 * padPx) * sq
+      const h = (D.lengthFontPx + 2 + 2 * padPx) * sq
       const box = level ? { x0: at.x - w / 2, y0: at.y + 3 * sq, x1: at.x + w / 2, y1: at.y + 3 * sq + h } : { x0: at.x + 8 * sq, y0: at.y - 1 * sq, x1: at.x + 8 * sq + w, y1: at.y - 1 * sq + h }
       if (free(box)) {
         lengths.add(pipe.id)
@@ -319,7 +404,13 @@ export function planLabels(doc: ProjectDoc, k: number, readouts: Record<string, 
       }
     }
   }
-  return { names, lengths }
+  return { names, readouts: readoutPlaces, lengths, boxes: placed }
+}
+
+/** A plate behind forced text, so it can be read over the pipes it sits on. Drawn in label pixels, y down. */
+function Backing({ anchor, wPx, hPx }: { anchor: 'middle' | 'start' | 'end'; wPx: number; hPx: number }) {
+  const x = anchor === 'middle' ? -wPx / 2 : anchor === 'end' ? -wPx : 0
+  return <rect className="dg-label-back" x={x} y={-1} width={wPx} height={hPx} rx={3} />
 }
 
 /** Text that stays the same size on the screen however far the drawing is zoomed. y runs down inside it. */
@@ -341,6 +432,9 @@ export function Diagram({ doc, pipeStates, partStates, readouts, highlight, onPa
   const sizeRef = useRef(size)
   sizeRef.current = size
   const [panning, setPanning] = useState(false)
+  // The part last tapped, and the part under the mouse. Their text is always written.
+  const [tapped, setTapped] = useState<string | null>(null)
+  const [hovered, setHovered] = useState<string | null>(null)
 
   useLayoutEffect(() => {
     const el = box.current
@@ -357,13 +451,15 @@ export function Diagram({ doc, pipeStates, partStates, readouts, highlight, onPa
     if (w > 0 && h > 0) setView(viewToFit(drawingBox(docRef.current), w, h))
   }, [])
 
-  // Fit once, as soon as the size is known.
+  // Open once, as soon as the size is known: on a phone at a readable scale, elsewhere fitted.
+  const { compact } = useLayout()
   useLayoutEffect(() => {
     if (!fitted.current && size.w > 0 && size.h > 0) {
       fitted.current = true
-      fit()
+      if (compact) setView(viewToOpen(drawingBox(docRef.current), size.w, size.h))
+      else fit()
     }
-  }, [size, fit])
+  }, [size, fit, compact])
 
   const toWorld = useCallback((clientX: number, clientY: number): GridPoint | null => {
     const r = svg.current?.getBoundingClientRect()
@@ -478,7 +574,13 @@ export function Diagram({ doc, pipeStates, partStates, readouts, highlight, onPa
     const at = toWorld(e.clientX, e.clientY)
     if (at) pointer?.onMove?.(at, e)
     const g = gesture.current
-    if (!g) return
+    if (!g) {
+      if (e.pointerType === 'mouse') {
+        const h = hitOf(e.target)
+        setHovered(h.kind === 'part' ? h.id : null)
+      }
+      return
+    }
     const dx = e.clientX - g.startX
     const dy = e.clientY - g.startY
     if (!g.moved && Math.hypot(dx, dy) >= (g.touch ? D.touchSlopPx : D.dragStartPx)) g.moved = true
@@ -512,6 +614,7 @@ export function Diagram({ doc, pipeStates, partStates, readouts, highlight, onPa
       // A finger is wider than a part: find the part it meant.
       const hit: Hit = g.touch && g.hit.kind !== 'port' ? (() => { const id = touchPart(e); return id ? { kind: 'part' as const, id } : g.hit })() : g.hit
       pointer?.onClick?.(hit, at, e)
+      setTapped(hit.kind === 'part' ? hit.id : null)
       if (hit.kind === 'part') onPartClick?.(hit.id, e)
       if (hit.kind === 'pipe') onPipeClick?.(hit.id, e)
     }
@@ -533,8 +636,27 @@ export function Diagram({ doc, pipeStates, partStates, readouts, highlight, onPa
     y0: Math.floor((view.y - size.h) / gridPx) - 1,
     y1: Math.ceil(view.y / gridPx) + 1,
   }
-  const firstIds = useMemo(() => [...Object.keys(highlight?.parts ?? {}), ...Object.keys(readouts ?? {})], [highlight, readouts])
-  const plan = useMemo(() => planLabels(doc, view.k, readouts, firstIds, !!showLengths), [doc, view.k, readouts, firstIds, showLengths])
+  // The parts whose text is always written: picked or named by a warning, tapped, or under the mouse.
+  const firstIds = useMemo(() => [...Object.keys(highlight?.parts ?? {}), ...(tapped ? [tapped] : []), ...(hovered ? [hovered] : [])], [highlight, tapped, hovered])
+  // Text is re-planned when the zoom settles. While fingers are down it follows at most every
+  // `replanMs`, so a pinch stays smooth.
+  const [planK, setPlanK] = useState(view.k)
+  useEffect(() => {
+    if (planK === view.k) return
+    if (pointers.current.size === 0) {
+      setPlanK(view.k)
+      return
+    }
+    const t = window.setTimeout(() => setPlanK(viewRef.current.k), D.replanMs)
+    return () => window.clearTimeout(t)
+  }, [view.k, planK])
+  const plan = useMemo(() => planLabels(doc, planK, readouts, firstIds, !!showLengths), [doc, planK, readouts, firstIds, showLengths])
+  // The word "Ground" is the least important text: it gives way to any other text at the left edge.
+  const groundShown = (() => {
+    const sq = 1 / gridPx
+    const box = { x0: leftWorld + 0.4 - 2 * sq, y0: -(D.lengthFontPx + 8) * sq, x1: leftWorld + 0.4 + (6 * CHAR_PX + 2) * sq, y1: 0 }
+    return !plan.boxes.some((o) => overlaps(box, o))
+  })()
   const canClick = (id: string) => !!onPartClick && (!clickableParts || clickableParts.includes(id))
 
   const partNode = (part: Part) => {
@@ -577,10 +699,12 @@ export function Diagram({ doc, pipeStates, partStates, readouts, highlight, onPa
     }
     const lines = wrapName(partLabel(part))
     const place = plan.names.get(part.id)
+    const readoutPlace = plan.readouts.get(part.id)
     return (
       <g key={part.id} className="dg-text">
         {place && (
           <Label at={place} k={view.k}>
+            {place.forced && <Backing anchor={place.anchor} wPx={place.wPx} hPx={place.hPx} />}
             <text className="dg-name" textAnchor={place.anchor} fontSize={D.labelFontPx}>
               {lines.map((line, i) => (
                 <tspan key={i} x={0} y={D.labelFontPx + i * (D.labelFontPx + 1)}>
@@ -590,7 +714,7 @@ export function Diagram({ doc, pipeStates, partStates, readouts, highlight, onPa
             </text>
           </Label>
         )}
-        {readout && <ReadoutText readout={readout} b={b} k={view.k} />}
+        {readout && readoutPlace && <ReadoutText readout={readout} place={readoutPlace} b={b} k={view.k} />}
       </g>
     )
   }
@@ -643,17 +767,20 @@ export function Diagram({ doc, pipeStates, partStates, readouts, highlight, onPa
         className={'dg-svg' + (panning ? ' dg-panning' : '')}
         width={size.w} height={size.h}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}
+        onPointerLeave={() => setHovered(null)}
       >
         <g transform={`translate(${view.x},${view.y}) scale(${view.k * S},${-view.k * S})`}>
           <rect x={visible.x0} y={visible.y0} width={visible.x1 - visible.x0} height={Math.max(0, 0 - visible.y0)} className="dg-ground" />
           {gridPx >= 7 && <path d={gridLines(visible, 1)} className="dg-grid-minor" />}
           <path d={gridLines(visible, 4)} className="dg-grid-major" />
           <path d={`M${visible.x0},0 H${visible.x1}`} className="dg-ground-line" vectorEffect="non-scaling-stroke" />
-          <Label at={{ x: leftWorld + 0.4, y: 0 }} k={view.k}>
-            <text className="dg-ground-label" fontSize={D.lengthFontPx} y={D.lengthFontPx + 3}>
-              Ground
-            </text>
-          </Label>
+          {groundShown && (
+            <Label at={{ x: leftWorld + 0.4, y: 0 }} k={view.k}>
+              <text className="dg-ground-label" fontSize={D.lengthFontPx} y={D.lengthFontPx + 3}>
+                Ground
+              </text>
+            </Label>
+          )}
           <rect x={visible.x0} y={visible.y0} width={visible.x1 - visible.x0} height={visible.y1 - visible.y0} className="dg-background" data-control-id={`${controlId}.background`} />
           {/* houses are pictures behind everything else */}
           {doc.parts.filter((p) => p.type === 'house').map(partNode)}
@@ -680,15 +807,20 @@ export function Diagram({ doc, pipeStates, partStates, readouts, highlight, onPa
   )
 }
 
-function ReadoutText({ readout, b, k }: { readout: Readout; b: { minX: number; minY: number; maxX: number; maxY: number }; k: number }) {
-  const side = readout.side ?? 'right'
+function ReadoutText({ readout, place, b, k }: { readout: Readout; place: ReadoutPlace; b: { minX: number; minY: number; maxX: number; maxY: number }; k: number }) {
+  const side = place.side
   const at = side === 'right' ? { x: b.maxX + 0.25, y: b.maxY } : side === 'above' ? { x: (b.minX + b.maxX) / 2, y: b.maxY + 0.2 } : { x: (b.minX + b.maxX) / 2, y: b.minY - 1.4 }
   const lineH = D.labelFontPx + 2
   const anchor = side === 'right' ? 'start' : 'middle'
   // Above: the first line is the top one, so start higher by the number of lines.
-  const first = side === 'above' ? -(readout.lines.length * lineH) : side === 'right' ? 0 : 0
+  const first = side === 'above' ? -(readout.lines.length * lineH) : 0
   return (
     <Label at={at} k={k}>
+      {place.forced && (
+        <g transform={`translate(0,${first})`}>
+          <Backing anchor={anchor} wPx={place.wPx} hPx={place.hPx} />
+        </g>
+      )}
       <text className={'dg-readout' + (readout.tone === 'warning' ? ' dg-readout-warning' : '')} textAnchor={anchor} fontSize={D.labelFontPx} data-control-id="diagram.readout">
         {readout.lines.map((line, i) => (
           <tspan key={i} x={0} y={first + (i + 1) * lineH}>

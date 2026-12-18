@@ -12,7 +12,7 @@
 | 7. Whole houses | Done on branch `claude/v1-autopump`, not deployed: the toilet, the house outline, names beside parts that are turned, the tank's inlet side ([hand-over](docs/handover/house.md)) |
 | 8. Bladder tank | Done on branch `claude/v1-autopump`, not deployed: the part, Boyle's law, time stepping that is stable at any speed, findings, the browser test has 15 steps ([hand-over](docs/handover/bladder.md)) |
 | 9. Pressure reducing valve | Done on branch `claude/v1-autopump`, not deployed: the part, its three states, the pump dropping out when the mains returns, the browser test has 16 steps ([hand-over](docs/handover/reducing-valve.md)) |
-| 9. Layout and phones | Done on branch `claude/v1-layout`, not deployed: one top bar, a fixed slot for findings and settings, compact Setup tiles, a phone layout for the sign-in page, project list and Test, the browser test has 19 steps ([hand-over](docs/handover/layout.md)) |
+| 9. Layout and phones | Done on branch `claude/v1-layout`, not deployed: one top bar, a fixed slot for findings and settings, compact Setup tiles, a phone layout for the sign-in page, project list and Test, text never overlaps text and a phone opens big drawings readable; the browser test has 20 steps ([hand-over](docs/handover/layout.md)) |
 
 ## What works today
 

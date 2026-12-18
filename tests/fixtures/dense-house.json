@@ -1,0 +1,1100 @@
+{
+ "schemaVersion": 1,
+ "gridM": 0.25,
+ "pipeSizes": {
+  "thin": {
+   "nominalMm": 15,
+   "boreMm": 13.6
+  },
+  "thick": {
+   "nominalMm": 22,
+   "boreMm": 20.2
+  }
+ },
+ "parts": [
+  {
+   "id": "house",
+   "type": "house",
+   "x": 40,
+   "y": 0,
+   "rot": 0,
+   "flip": false,
+   "name": "House",
+   "props": {
+    "widthM": 15,
+    "heightM": 5.5
+   }
+  },
+  {
+   "id": "mains",
+   "type": "mains",
+   "x": 2,
+   "y": 2,
+   "rot": 0,
+   "flip": false,
+   "name": "Mains",
+   "props": {
+    "pressureKPa": 400,
+    "onAtStart": true
+   }
+  },
+  {
+   "id": "v-mains",
+   "type": "valve",
+   "x": 6,
+   "y": 2,
+   "rot": 0,
+   "flip": false,
+   "name": "Mains valve",
+   "props": {
+    "openAtStart": true
+   }
+  },
+  {
+   "id": "c-mains",
+   "type": "checkValve",
+   "x": 10,
+   "y": 2,
+   "rot": 0,
+   "flip": false,
+   "name": "Mains check",
+   "props": {}
+  },
+  {
+   "id": "j-in",
+   "type": "junction",
+   "x": 13,
+   "y": 2,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  },
+  {
+   "id": "v-fill",
+   "type": "valve",
+   "x": 17,
+   "y": 12,
+   "rot": 0,
+   "flip": false,
+   "name": "Fill valve",
+   "props": {
+    "openAtStart": true
+   }
+  },
+  {
+   "id": "tank",
+   "type": "tank",
+   "x": 24,
+   "y": 4,
+   "rot": 0,
+   "flip": false,
+   "name": "Tank",
+   "props": {
+    "capacityL": 1000,
+    "heightM": 2,
+    "startLevelPct": 60,
+    "floatValve": true,
+    "inletRight": false
+   }
+  },
+  {
+   "id": "j-out",
+   "type": "junction",
+   "x": 26,
+   "y": 2,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  },
+  {
+   "id": "v-pump",
+   "type": "valve",
+   "x": 30,
+   "y": 2,
+   "rot": 0,
+   "flip": false,
+   "name": "Pump valve",
+   "props": {
+    "openAtStart": true
+   }
+  },
+  {
+   "id": "pump",
+   "type": "pump",
+   "x": 34,
+   "y": 2,
+   "rot": 0,
+   "flip": false,
+   "name": "Pump",
+   "props": {
+    "shutOffKPa": 450,
+    "maxFlowLMin": 70,
+    "onAtStart": false
+   }
+  },
+  {
+   "id": "c-pump",
+   "type": "checkValve",
+   "x": 38,
+   "y": 2,
+   "rot": 0,
+   "flip": false,
+   "name": "Pump check",
+   "props": {}
+  },
+  {
+   "id": "j-bl",
+   "type": "junction",
+   "x": 41,
+   "y": 2,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  },
+  {
+   "id": "bladder",
+   "type": "bladderTank",
+   "x": 41,
+   "y": 5,
+   "rot": 0,
+   "flip": false,
+   "name": "Pressure tank",
+   "props": {
+    "volumeL": 24,
+    "prechargeKPa": 130,
+    "ratedKPa": 1000
+   }
+  },
+  {
+   "id": "j-A0",
+   "type": "junction",
+   "x": 45,
+   "y": 2,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  },
+  {
+   "id": "a1",
+   "type": "shower",
+   "x": 48,
+   "y": 5,
+   "rot": 0,
+   "flip": false,
+   "name": "Shower 1",
+   "props": {
+    "flowAtRefLMin": 9,
+    "openAtStart": false
+   }
+  },
+  {
+   "id": "j-a1",
+   "type": "junction",
+   "x": 47,
+   "y": 2,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  },
+  {
+   "id": "a2",
+   "type": "toilet",
+   "x": 53,
+   "y": 5,
+   "rot": 0,
+   "flip": false,
+   "name": "Toilet 1",
+   "props": {
+    "cisternL": 6,
+    "flowAtRefLMin": 6
+   }
+  },
+  {
+   "id": "j-a2",
+   "type": "junction",
+   "x": 52,
+   "y": 2,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  },
+  {
+   "id": "a3",
+   "type": "tap",
+   "x": 58,
+   "y": 5,
+   "rot": 0,
+   "flip": false,
+   "name": "Basin 1",
+   "props": {
+    "flowAtRefLMin": 12,
+    "openAtStart": false
+   }
+  },
+  {
+   "id": "j-a3",
+   "type": "junction",
+   "x": 57,
+   "y": 2,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  },
+  {
+   "id": "a4",
+   "type": "tap",
+   "x": 63,
+   "y": 5,
+   "rot": 0,
+   "flip": false,
+   "name": "Basin 2",
+   "props": {
+    "flowAtRefLMin": 12,
+    "openAtStart": false
+   }
+  },
+  {
+   "id": "j-a4",
+   "type": "junction",
+   "x": 62,
+   "y": 2,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  },
+  {
+   "id": "a5",
+   "type": "shower",
+   "x": 68,
+   "y": 5,
+   "rot": 0,
+   "flip": false,
+   "name": "Shower 2",
+   "props": {
+    "flowAtRefLMin": 9,
+    "openAtStart": false
+   }
+  },
+  {
+   "id": "j-a5",
+   "type": "junction",
+   "x": 67,
+   "y": 2,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  },
+  {
+   "id": "a6",
+   "type": "toilet",
+   "x": 73,
+   "y": 5,
+   "rot": 0,
+   "flip": false,
+   "name": "Toilet 2",
+   "props": {
+    "cisternL": 6,
+    "flowAtRefLMin": 6
+   }
+  },
+  {
+   "id": "j-a6",
+   "type": "junction",
+   "x": 72,
+   "y": 2,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  },
+  {
+   "id": "a7",
+   "type": "tap",
+   "x": 78,
+   "y": 5,
+   "rot": 0,
+   "flip": false,
+   "name": "Kitchen tap",
+   "props": {
+    "flowAtRefLMin": 12,
+    "openAtStart": false
+   }
+  },
+  {
+   "id": "j-a7",
+   "type": "junction",
+   "x": 77,
+   "y": 2,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  },
+  {
+   "id": "j-B0",
+   "type": "junction",
+   "x": 45,
+   "y": 11,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  },
+  {
+   "id": "b1",
+   "type": "tap",
+   "x": 48,
+   "y": 14,
+   "rot": 0,
+   "flip": false,
+   "name": "Laundry tap",
+   "props": {
+    "flowAtRefLMin": 12,
+    "openAtStart": false
+   }
+  },
+  {
+   "id": "j-b1",
+   "type": "junction",
+   "x": 47,
+   "y": 11,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  },
+  {
+   "id": "b2",
+   "type": "toilet",
+   "x": 53,
+   "y": 14,
+   "rot": 0,
+   "flip": false,
+   "name": "Toilet 3",
+   "props": {
+    "cisternL": 6,
+    "flowAtRefLMin": 6
+   }
+  },
+  {
+   "id": "j-b2",
+   "type": "junction",
+   "x": 52,
+   "y": 11,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  },
+  {
+   "id": "b3",
+   "type": "shower",
+   "x": 58,
+   "y": 14,
+   "rot": 0,
+   "flip": false,
+   "name": "Shower 3",
+   "props": {
+    "flowAtRefLMin": 9,
+    "openAtStart": false
+   }
+  },
+  {
+   "id": "j-b3",
+   "type": "junction",
+   "x": 57,
+   "y": 11,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  },
+  {
+   "id": "b4",
+   "type": "tap",
+   "x": 63,
+   "y": 14,
+   "rot": 0,
+   "flip": false,
+   "name": "Basin 3",
+   "props": {
+    "flowAtRefLMin": 12,
+    "openAtStart": false
+   }
+  },
+  {
+   "id": "j-b4",
+   "type": "junction",
+   "x": 62,
+   "y": 11,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  },
+  {
+   "id": "b5",
+   "type": "gardenTap",
+   "x": 68,
+   "y": 14,
+   "rot": 0,
+   "flip": false,
+   "name": "Garden tap",
+   "props": {
+    "flowAtRefLMin": 18,
+    "openAtStart": false
+   }
+  },
+  {
+   "id": "j-b5",
+   "type": "junction",
+   "x": 67,
+   "y": 11,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  },
+  {
+   "id": "b6",
+   "type": "tap",
+   "x": 73,
+   "y": 14,
+   "rot": 0,
+   "flip": false,
+   "name": "Basin 4",
+   "props": {
+    "flowAtRefLMin": 12,
+    "openAtStart": false
+   }
+  },
+  {
+   "id": "j-b6",
+   "type": "junction",
+   "x": 72,
+   "y": 11,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  },
+  {
+   "id": "b7",
+   "type": "toilet",
+   "x": 78,
+   "y": 14,
+   "rot": 0,
+   "flip": false,
+   "name": "Toilet 4",
+   "props": {
+    "cisternL": 6,
+    "flowAtRefLMin": 6
+   }
+  },
+  {
+   "id": "j-b7",
+   "type": "junction",
+   "x": 77,
+   "y": 11,
+   "rot": 0,
+   "flip": false,
+   "name": "",
+   "props": {}
+  }
+ ],
+ "pipes": [
+  {
+   "id": "p1",
+   "a": {
+    "partId": "j-A0",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "j-a1",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p2",
+   "a": {
+    "partId": "j-a1",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "a1",
+    "portId": "in"
+   },
+   "size": "thin",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p3",
+   "a": {
+    "partId": "j-a1",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "j-a2",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p4",
+   "a": {
+    "partId": "j-a2",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "a2",
+    "portId": "in"
+   },
+   "size": "thin",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p5",
+   "a": {
+    "partId": "j-a2",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "j-a3",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p6",
+   "a": {
+    "partId": "j-a3",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "a3",
+    "portId": "in"
+   },
+   "size": "thin",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p7",
+   "a": {
+    "partId": "j-a3",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "j-a4",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p8",
+   "a": {
+    "partId": "j-a4",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "a4",
+    "portId": "in"
+   },
+   "size": "thin",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p9",
+   "a": {
+    "partId": "j-a4",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "j-a5",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p10",
+   "a": {
+    "partId": "j-a5",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "a5",
+    "portId": "in"
+   },
+   "size": "thin",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p11",
+   "a": {
+    "partId": "j-a5",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "j-a6",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p12",
+   "a": {
+    "partId": "j-a6",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "a6",
+    "portId": "in"
+   },
+   "size": "thin",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p13",
+   "a": {
+    "partId": "j-a6",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "j-a7",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p14",
+   "a": {
+    "partId": "j-a7",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "a7",
+    "portId": "in"
+   },
+   "size": "thin",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p15",
+   "a": {
+    "partId": "j-A0",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "j-B0",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p16",
+   "a": {
+    "partId": "j-B0",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "j-b1",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p17",
+   "a": {
+    "partId": "j-b1",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "b1",
+    "portId": "in"
+   },
+   "size": "thin",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p18",
+   "a": {
+    "partId": "j-b1",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "j-b2",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p19",
+   "a": {
+    "partId": "j-b2",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "b2",
+    "portId": "in"
+   },
+   "size": "thin",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p20",
+   "a": {
+    "partId": "j-b2",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "j-b3",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p21",
+   "a": {
+    "partId": "j-b3",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "b3",
+    "portId": "in"
+   },
+   "size": "thin",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p22",
+   "a": {
+    "partId": "j-b3",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "j-b4",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p23",
+   "a": {
+    "partId": "j-b4",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "b4",
+    "portId": "in"
+   },
+   "size": "thin",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p24",
+   "a": {
+    "partId": "j-b4",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "j-b5",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p25",
+   "a": {
+    "partId": "j-b5",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "b5",
+    "portId": "in"
+   },
+   "size": "thin",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p26",
+   "a": {
+    "partId": "j-b5",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "j-b6",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p27",
+   "a": {
+    "partId": "j-b6",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "b6",
+    "portId": "in"
+   },
+   "size": "thin",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p28",
+   "a": {
+    "partId": "j-b6",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "j-b7",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p29",
+   "a": {
+    "partId": "j-b7",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "b7",
+    "portId": "in"
+   },
+   "size": "thin",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p30",
+   "a": {
+    "partId": "mains",
+    "portId": "out"
+   },
+   "b": {
+    "partId": "v-mains",
+    "portId": "a"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p31",
+   "a": {
+    "partId": "v-mains",
+    "portId": "b"
+   },
+   "b": {
+    "partId": "c-mains",
+    "portId": "in"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p32",
+   "a": {
+    "partId": "c-mains",
+    "portId": "out"
+   },
+   "b": {
+    "partId": "j-in",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p33",
+   "a": {
+    "partId": "j-in",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "v-fill",
+    "portId": "a"
+   },
+   "size": "thick",
+   "via": [
+    {
+     "x": 13,
+     "y": 12
+    }
+   ],
+   "lengthM": null
+  },
+  {
+   "id": "p34",
+   "a": {
+    "partId": "v-fill",
+    "portId": "b"
+   },
+   "b": {
+    "partId": "tank",
+    "portId": "inlet"
+   },
+   "size": "thick",
+   "via": [
+    {
+     "x": 20,
+     "y": 12
+    }
+   ],
+   "lengthM": null
+  },
+  {
+   "id": "p35",
+   "a": {
+    "partId": "tank",
+    "portId": "outlet"
+   },
+   "b": {
+    "partId": "j-out",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p36",
+   "a": {
+    "partId": "j-out",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "v-pump",
+    "portId": "a"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p37",
+   "a": {
+    "partId": "v-pump",
+    "portId": "b"
+   },
+   "b": {
+    "partId": "pump",
+    "portId": "in"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p38",
+   "a": {
+    "partId": "pump",
+    "portId": "out"
+   },
+   "b": {
+    "partId": "c-pump",
+    "portId": "in"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p39",
+   "a": {
+    "partId": "c-pump",
+    "portId": "out"
+   },
+   "b": {
+    "partId": "j-bl",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p40",
+   "a": {
+    "partId": "j-bl",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "bladder",
+    "portId": "port"
+   },
+   "size": "thin",
+   "via": [],
+   "lengthM": null
+  },
+  {
+   "id": "p41",
+   "a": {
+    "partId": "j-bl",
+    "portId": "j"
+   },
+   "b": {
+    "partId": "j-A0",
+    "portId": "j"
+   },
+   "size": "thick",
+   "via": [],
+   "lengthM": null
+  }
+ ]
+}

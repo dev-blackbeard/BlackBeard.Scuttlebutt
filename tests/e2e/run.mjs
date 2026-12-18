@@ -3,7 +3,7 @@
 // makes outlives it. On localhost there is no password page.
 import { spawn, spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -39,6 +39,8 @@ async function cleanup() {
   rmSync(dir, { recursive: true, force: true })
 }
 
+// Keep in step with CONFIG.drawing.comfortablePxPerSquare (the browser test reads it from the source).
+const COMFORTABLE_PX = Number(/comfortablePxPerSquare: (\d+)/.exec(readFileSync(new URL('../../src/shared/config.ts', import.meta.url), 'utf8'))[1])
 const steps = []
 async function step(name, fn) {
   process.stdout.write(`- ${name} ... `)
@@ -669,9 +671,22 @@ async function main() {
       const garden = await pg.locator('.dg-part-gardenTap [data-control-id^="diagram.part."]').getAttribute('data-id')
       const read = async (partId) => ((await pid(`test.reading.${partId}`).textContent().catch(() => '')) ?? '')
       // A tap a little off the middle of a small part still reaches it.
+      // A big drawing opens at a readable size, from its left end, with the ground in view: not
+      // as the whole drawing in the window, where nothing can be read or hit.
+      const scaleOf = () => pg.evaluate(() => /scale\(([\d.]+)/.exec(document.querySelector('.dg-svg > g').getAttribute('transform'))[1] * 1)
+      const opened = await scaleOf()
+      check(Math.abs(opened - COMFORTABLE_PX) < 0.5, `A phone should open the sample at ${COMFORTABLE_PX} px a square (opened at ${opened})`)
+      const mb = await boxOf(pg, `diagram.part.${mains}`)
+      const gl = await pg.locator('.dg-ground-line').boundingBox()
+      check(mb.x >= drawing.x && mb.x + mb.width <= drawing.x + drawing.width, 'The left end of the drawing should be in view when it opens')
+      check(gl.y > drawing.y && gl.y < drawing.y + drawing.height, 'The ground line should be in view when it opens')
       await tapAt(mains, 5, 4)
       await pg.waitForTimeout(500)
       check((await read(mains)).includes('outage'), `The mains should be off after a tap (reads: ${await read(mains)})`)
+      // The Fit button still shows the whole drawing.
+      await pid('diagram.fit').tap()
+      await pg.waitForTimeout(500)
+      check((await scaleOf()) < opened * 0.6, 'Fit should show the whole drawing, smaller than the opening view')
       await tapAt(garden)
       await pg.waitForTimeout(1500)
       check(/[\d.]+ L\/min/.test(await read(garden)) && !/^.*: 0 L\/min/.test(await read(garden)), `The garden tap should run (reads: ${await read(garden)})`)
@@ -702,7 +717,6 @@ async function main() {
       await pg.waitForTimeout(200)
       check((await pid('test.sheet').getAttribute('data-open')) === 'false', 'The handle should close the sheet again')
       // Zoom: the buttons, then a pinch about a point; neither may switch anything.
-      const scaleOf = () => pg.evaluate(() => /scale\(([\d.]+)/.exec(document.querySelector('.dg-svg > g').getAttribute('transform'))[1] * 1)
       const k0 = await scaleOf()
       await pid('diagram.zoomIn').tap()
       await pg.waitForTimeout(150)
@@ -782,6 +796,124 @@ async function main() {
       await ctx.close()
       currentPage = page
     }
+  })
+
+  await step('15. A whole house (43 parts): at 390x844, 844x390 and 1280x720 no two texts overlap, at any zoom, and it opens readable on a phone', async () => {
+    // The drawing is made up for the test: tests/fixtures/dense-house.json.
+    const doc = JSON.parse(readFileSync(new URL('../fixtures/dense-house.json', import.meta.url), 'utf8'))
+    const made = await (await fetch(`${base}/api/projects`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Dense test house' }) })).json()
+    const saved = await fetch(`${base}/api/projects/${made.project.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ version: made.project.version, doc }) })
+    check(saved.ok, 'The dense drawing should save: ' + (await saved.text()))
+    const url = `${base}/project/${made.project.id}/test`
+    // Every visible text on the drawing, as a box on the screen; the text of the drawing only.
+    const texts = (pg) =>
+      pg.evaluate(() => {
+        const area = document.querySelector('[data-control-id="diagram"]').getBoundingClientRect()
+        return [...document.querySelectorAll('.dg-svg text')]
+          .map((el) => ({ cls: el.getAttribute('class'), text: el.textContent, r: el.getBoundingClientRect() }))
+          .filter((t) => t.r.width > 0 && t.r.right > area.left && t.r.left < area.right && t.r.bottom > area.top && t.r.top < area.bottom)
+          .map((t) => ({ cls: t.cls, text: t.text, x0: t.r.left, y0: t.r.top, x1: t.r.right, y1: t.r.bottom }))
+      })
+    const noOverlap = async (pg, what) => {
+      const all = await texts(pg)
+      for (let i = 0; i < all.length; i++)
+        for (let j = i + 1; j < all.length; j++) {
+          const a = all[i]
+          const b = all[j]
+          if (a.x0 < b.x1 - 0.5 && b.x0 < a.x1 - 0.5 && a.y0 < b.y1 - 0.5 && b.y0 < a.y1 - 0.5) throw new Error(`${what}: "${a.text}" and "${b.text}" overlap`)
+        }
+      return all.length
+    }
+    const scaleOf = (pg) => pg.evaluate(() => /scale\(([\d.]+)/.exec(document.querySelector('.dg-svg > g').getAttribute('transform'))[1] * 1)
+    const sweep = async (pg, tap, label) => {
+      const pid = (cid) => pg.locator(`[data-control-id="${cid}"]`)
+      await pid('test.clock').waitFor()
+      await pg.waitForTimeout(700)
+      let seen = await noOverlap(pg, `${label}, as opened`)
+      check(seen > 0, `${label}: some text should show`)
+      await tap(pid('diagram.fit'))
+      await pg.waitForTimeout(500)
+      const whole = await noOverlap(pg, `${label}, whole drawing`)
+      let shown = whole
+      for (let i = 0; i < 12; i++) {
+        await tap(pid('diagram.zoomIn'))
+        await pg.waitForTimeout(250)
+        const n = await noOverlap(pg, `${label}, zoom step ${i + 1}`)
+        check(n > 0, `${label}: text should show at zoom step ${i + 1}`)
+        shown = Math.max(shown, n)
+      }
+      // Zoomed in far enough, everything comes back: every name, in one place.
+      const names = await pg.locator('.dg-svg text.dg-name').count()
+      check(names >= 1, `${label}: names should show when zoomed in`)
+      await tap(pid('diagram.fit'))
+      await pg.waitForTimeout(500)
+      return { whole, shown }
+    }
+
+    // A phone, upright.
+    {
+      const { ctx, pg } = await mobile(390, 844)
+      try {
+        currentPage = pg
+        await pg.goto(url)
+        await pg.locator('[data-control-id="test.clock"]').waitFor()
+        await pg.waitForTimeout(700)
+        const opened = await scaleOf(pg)
+        check(Math.abs(opened - COMFORTABLE_PX) < 0.5, `The dense drawing should open at ${COMFORTABLE_PX} px a square on a phone (opened at ${opened})`)
+        const ground = await pg.locator('.dg-ground-line').boundingBox()
+        const area = await boxOf(pg, 'diagram')
+        check(ground.y > area.y && ground.y < area.y + area.height, 'The ground should be in view on opening')
+        // At the opening scale every name shows, because that is how the scale was chosen.
+        const shownNames = await pg.locator('.dg-svg text.dg-name:not(.dg-house-name)').count()
+        check(shownNames >= 4, `Names should show at the opening scale (${shownNames})`)
+        await pg.screenshot({ path: join(dir, 'dense-phone-open.png') })
+        await sweep(pg, (l) => l.tap(), '390x844')
+        await pg.screenshot({ path: join(dir, 'dense-phone-whole.png') })
+      } finally {
+        await ctx.close()
+        currentPage = page
+      }
+    }
+    // A phone on its side.
+    {
+      const { ctx, pg } = await mobile(844, 390)
+      try {
+        currentPage = pg
+        await pg.goto(url)
+        await sweep(pg, (l) => l.tap(), '844x390')
+        await pg.screenshot({ path: join(dir, 'dense-landscape.png') })
+      } finally {
+        await ctx.close()
+        currentPage = page
+      }
+    }
+    // A laptop, with the findings panel open.
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+      const pg = await ctx.newPage()
+      pg.setDefaultTimeout(15_000)
+      pg.on('pageerror', (e) => problems.push(e.message))
+      try {
+        currentPage = pg
+        await pg.goto(url)
+        const r = await sweep(pg, (l) => l.click(), '1280x720')
+        check(r.shown >= r.whole, 'Zooming in should not show less text than the whole drawing')
+        // A tapped part is always named, even where the plan has no room for its name.
+        await pg.locator('[data-control-id="diagram.fit"]').click()
+        await pg.waitForTimeout(500)
+        const target = doc.parts.find((p) => p.id === 'a3')
+        await pg.locator(`[data-control-id="diagram.part.${target.id}"]`).click()
+        await pg.waitForTimeout(400)
+        const backed = await pg.locator('.dg-svg text.dg-name', { hasText: target.name }).count()
+        check(backed === 1, 'A clicked part should have its name written')
+        await pg.screenshot({ path: join(dir, 'dense-laptop.png') })
+        await noOverlap(pg, '1280x720 with a part picked')
+      } finally {
+        await ctx.close()
+        currentPage = page
+      }
+    }
+    await fetch(`${base}/api/projects/${made.project.id}`, { method: 'DELETE' })
   })
 
   check(problems.length === 0, 'The page raised errors: ' + problems.join(' | '))

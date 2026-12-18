@@ -76,11 +76,21 @@
 .dg-readout-warning { fill: var(--warning); }
 
 /* the buttons in the corner and the hint over an empty drawing */
+/* All three buttons carry the same plate, so pipes drawn under them never show through. */
+.app .dg-tools button.icon, .app .dg-tools button.small { --btn-bg: var(--panel); --btn-bg-hover: var(--control-hover); --btn-bg-pressed: var(--control-hover); --btn-border: var(--line); }
 .dg-tools { position: absolute; right: var(--s2); bottom: var(--s2); display: flex; gap: var(--s1); }
 .dg-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--text-3); pointer-events: none; padding: var(--s3); }
 
 /* A phone: finger-sized buttons, top left, where neither the bottom bar, the findings sheet (bottom
    or right) nor the thumb resting on the screen's lower edge covers them. */
 .app.is-compact .dg-tools { right: auto; bottom: auto; left: var(--s2); top: var(--s2); flex-direction: column; }
-.app.is-compact .dg-tools button { min-width: var(--target-touch); min-height: var(--target-touch); padding: 0; font-size: 18px; background: var(--panel); }
+.app.is-compact .dg-tools button { min-width: var(--target-touch); min-height: var(--target-touch); padding: 0; font-size: 18px; }
 .app.is-compact .dg-tools button.small { font-size: 14px; }
+
+/* A plate behind text that has to be written where there is no room: it keeps the words readable. */
+.dg-label-back {
+  fill: var(--panel);
+  fill-opacity: 0.9;
+  stroke: var(--line);
+  stroke-width: 1;
+}
