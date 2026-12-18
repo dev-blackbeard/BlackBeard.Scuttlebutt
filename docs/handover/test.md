@@ -40,3 +40,5 @@ Branch: `claude/v1-test`.
 1. `npm install`, `npm run migrate:local`, `npm run dev`. Open the sample, then the Test tab.
 2. Click the mains, the pump, valves and taps. Click a tank. Set the speed to 600x. Drag the scrubber back, then "Continue from here".
 3. `npm run typecheck`, `npm test` and `npm run test:e2e`.
+
+> Layout note: the findings strip, the help sentences and the "not modelled" line described above moved in the layout work: findings are a right-hand panel (a sheet on a phone), the sentences are behind the "?" in the transport bar. See [layout.md](layout.md).

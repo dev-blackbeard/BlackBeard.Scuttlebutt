@@ -723,7 +723,10 @@ async function main() {
       const t1 = await pg.evaluate(() => document.querySelector('.dg-svg > g').getAttribute('transform'))
       check(t0 !== t1, 'One finger should pan the drawing')
       check((await read(mains)).includes('outage'), 'A pan must not count as a tap')
+      // (Chromium swallows a tap that follows a scripted drag at once, so let it settle.)
+      await pg.waitForTimeout(700)
       await pid('diagram.fit').tap()
+      await pg.waitForTimeout(500)
       // A tank's level, by touch.
       const tank = await pg.locator('.dg-part-tank [data-control-id^="diagram.part."]').first().getAttribute('data-id')
       await tapAt(tank)
