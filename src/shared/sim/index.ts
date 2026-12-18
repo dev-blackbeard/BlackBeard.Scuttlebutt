@@ -2,7 +2,7 @@
 import { controlAtStart, type ProjectDoc } from '../model'
 import { advance, advanceWithEvents, settle } from './advance'
 import { heldRecord, solveHydraulics } from './hydraulics'
-import { compiled } from './network'
+import { compiled, kPaOfHead, vesselWaterAtKPa } from './network'
 import { copyControllers } from './controller'
 import { solve } from './solution'
 import type { Engine, SimState } from './types'
@@ -16,7 +16,16 @@ export function initialState(doc: ProjectDoc): SimState {
     const control = controlAtStart(part)
     if (control !== null) controls[part.id] = control
   }
-  const start: SimState = { tS: 0, tankVolumeL, controls, controllers: copyControllers(net, undefined), heldHeadM: {}, cisternToGoL: {} }
+  const empty: SimState = { tS: 0, tankVolumeL, controls, controllers: copyControllers(net, undefined), heldHeadM: {}, cisternToGoL: {}, vesselWaterL: {} }
+  // A bladder tank starts charged to the pressure of whatever supplies it: the line as it is with
+  // the vessel taken out, at the height of its connection. One that nothing supplies is empty.
+  const bare = solveHydraulics(net, empty)
+  const vesselWaterL: Record<string, number> = {}
+  for (const v of net.vessels) {
+    const supplied = v.node >= 0 && bare.supplied[v.node] === 1 && Number.isFinite(bare.headM[v.node])
+    vesselWaterL[v.partId] = supplied ? vesselWaterAtKPa(v, kPaOfHead(bare.headM[v.node] - v.elevM)) : 0
+  }
+  const start: SimState = { ...empty, vesselWaterL }
   // Water that is supplied at the start is remembered, so that cutting its supply shuts it in.
   const h = solveHydraulics(net, start)
   return { ...start, heldHeadM: heldRecord(net, h.nextHeldM) }

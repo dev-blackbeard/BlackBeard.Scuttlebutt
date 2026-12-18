@@ -40,6 +40,11 @@ export const FIELDS: { [T in PartType]: FieldSpec[] } = {
   tap: outlet(),
   shower: outlet(),
   gardenTap: outlet(),
+  bladderTank: [
+    num('volumeL', 'Size', 'L', { min: CONFIG.sim.vessel.volumeMinL, max: CONFIG.sim.vessel.volumeMaxL }),
+    num('prechargeKPa', 'Air pre-charge', 'kPa'),
+    num('ratedKPa', 'Rated pressure', 'kPa'),
+  ],
   toilet: [num('cisternL', 'Cistern volume', 'L'), num('flowAtRefLMin', `Fill flow at ${CONFIG.outletReferenceKPa} kPa`, 'L/min')],
   house: [
     num('widthM', 'Width', 'm', { min: CONFIG.house.widthMinM, max: CONFIG.house.widthMaxM }),

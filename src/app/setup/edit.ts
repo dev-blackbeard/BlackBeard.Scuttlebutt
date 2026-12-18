@@ -133,6 +133,8 @@ export function portDirection(doc: ProjectDoc, ref: PortRef): GridPoint | null {
   const part = doc.parts.find((p) => p.id === ref.partId)
   const port = part && portsOf(part, doc.gridM).find((p) => p.id === ref.portId)
   if (!part || !port || part.type === 'junction' || part.type === 'stopper') return null
+  // A bladder tank's one point is at the bottom of the vessel: its pipe leaves downward.
+  if (part.type === 'bladderTank') return { x: 0, y: -1 }
   const d = { x: port.x - part.x, y: port.y - part.y }
   // A tank's points sit in its corners: its pipes leave sideways.
   if (part.type === 'tank' || Math.abs(d.x) >= Math.abs(d.y)) return { x: Math.sign(d.x) || 1, y: 0 }

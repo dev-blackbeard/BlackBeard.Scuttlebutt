@@ -285,6 +285,7 @@ export const ICON_BOX: Record<PartType, [number, number, number, number]> = {
   shower: [-1.1, -1.3, 2.2, 1.9],
   gardenTap: [-1.1, -1.1, 2.4, 2.1],
   toilet: [-1.1, -1.1, 2.2, 2.2],
+  bladderTank: [-1.2, -0.2, 2.4, 3.6],
   house: [-0.2, -0.2, 4.4, 3.4],
   geyser: [-2.1, -1.0, 4.2, 2.0],
 }

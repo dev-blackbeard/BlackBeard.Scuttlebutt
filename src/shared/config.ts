@@ -126,6 +126,7 @@ export const CONFIG = {
     shower: { flowAtRefLMin: 9, openAtStart: false },
     gardenTap: { flowAtRefLMin: 18, openAtStart: false },
     toilet: { cisternL: 6, flowAtRefLMin: 6 },
+    bladderTank: { volumeL: 24, prechargeKPa: 130, ratedKPa: 1000 },
     geyser: { volumeL: 150, ratedKPa: 400 },
     house: { widthM: 10, heightM: 5 },
   },
@@ -194,6 +195,29 @@ export const CONFIG = {
       minStopDelayS: 0.5,
       /** The most times the controller may change its mind inside one instant. */
       maxRoundsPerInstant: 6,
+    },
+    /** The bladder tank (a pressure vessel with an air-charged bladder). */
+    vessel: {
+      /** Its size may be set within this range, in litres. */
+      volumeMinL: 2,
+      volumeMaxL: 500,
+      /** Atmospheric pressure, for Boyle's law in absolute pressure, in kPa. */
+      atmosphereKPa: 101.325,
+      /** The time step may not move more than this share of the vessel's volume. Smaller is more
+       *  accurate and slower; this keeps the answer the same to a fraction of a percent whether
+       *  the time is cut up finely or coarsely. */
+      stepFrac: 0.004,
+      /** A vessel with less water than this is empty, in litres. */
+      emptyBelowL: 1e-9,
+      /** The vessel's pressure may not run past this share of its volume being water (the air
+       *  is squeezed to nothing there), so the numbers stay finite while the solver is looking. */
+      maxWaterFrac: 1 - 1e-4,
+      /** Below empty the solver is given a stiff spring this many times as steep as the curve
+       *  at empty, so a step that would draw it past empty is pushed back. */
+      emptySpringFactor: 20,
+      /** A pump that is about to be started by falling pressure: the step lands where the
+       *  pressure reaches this far below the start pressure, in kPa. */
+      landBelowStartKPa: 0.01,
     },
     /** The solver. Below this flow, losses that grow with the square of the flow are taken as
      *  growing in proportion to it instead, so the solver behaves at zero flow. */

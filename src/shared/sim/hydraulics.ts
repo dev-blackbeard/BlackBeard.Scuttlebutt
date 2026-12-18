@@ -20,7 +20,7 @@ import { CONFIG } from '../config'
 import { controlAtStart, type ProjectDoc } from '../model'
 import type { SimState } from './types'
 import { addDiagonal, addOff, profileFor, solveProfile } from './linear'
-import { compiled, headOfKPa, linkLoss, type Network } from './network'
+import { compiled, headOfKPa, linkLoss, vesselHeadM, type Network } from './network'
 
 /** Everything the solver found for one state. Flows in m3/s, heads in metres above the ground. */
 export interface Hydraulics {
@@ -48,6 +48,8 @@ export interface Hydraulics {
   empty: Uint8Array
   /** Per mains: flow out into the house, m3/s. Negative is water going back. */
   mainsQ: Float64Array
+  /** Per bladder tank: flow into it, m3/s. Negative is water coming out. */
+  vesselQ: Float64Array
   /** Per node: 1 when it has no supply and no way out: shut-in water. */
   shutIn: Uint8Array
   /** Per node: the head in metres where there is water at a known pressure (supplied, or shut in
@@ -113,8 +115,16 @@ const ONE_WAY: Record<string, boolean> = { checkValve: true, pump: true, mainsOf
 // many rounds the solver takes, never (beyond the tolerance) what it finds.
 const warm = new WeakMap<Network, { q: Float64Array; open: Uint8Array }>()
 
-/** `held` is the remembered heads (see `heldArray`); without it they are read from the state. */
-export function solveHydraulics(net: Network, state: SimState, held?: Float64Array): Hydraulics {
+/**
+ * `held` is the remembered heads (see `heldArray`); without it they are read from the state.
+ *
+ * `stepS` is for time stepping. Without it every bladder tank that holds water is a supply with
+ * the head its water gives it (like a tank's outlet), which is the instant as it is. With it, a
+ * bladder tank is a link whose head follows the water it takes in over the step, worked out
+ * together with the rest (implicit Euler): water and air are stiff, and this stays steady at
+ * any step.
+ */
+export function solveHydraulics(net: Network, state: SimState, held?: Float64Array, stepS?: number): Hydraulics {
   const { nodes, links, tanks, mains } = net
   const volumes = state.tankVolumeL
   const nN = nodes.length
@@ -127,6 +137,14 @@ export function solveHydraulics(net: Network, state: SimState, held?: Float64Arr
   for (const m of mains) {
     if (m.node >= 0 && controlValue(net, state, m.partId)) fixedHead[m.node] = nodes[m.node].elevM + headOfKPa(m.pressureKPa)
   }
+  const emptyBelowL = CONFIG.sim.vessel.emptyBelowL
+  const vesselL = net.vessels.map((v) => Math.min(v.volumeL, Math.max(0, state.vesselWaterL?.[v.partId] ?? 0)))
+  const vesselSeed = new Uint8Array(nN)
+  net.vessels.forEach((v, i) => {
+    if (v.node < 0 || vesselL[i] <= emptyBelowL) return
+    if (stepS === undefined) fixedHead[v.node] = vesselHeadM(v, vesselL[i])
+    else vesselSeed[v.node] = 1
+  })
   tanks.forEach((t, i) => {
     const v = Math.min(t.capacityL, Math.max(0, volumes[t.partId] ?? 0))
     empty[i] = v <= EMPTY_FRAC * t.capacityL ? 1 : 0
@@ -167,6 +185,13 @@ export function solveHydraulics(net: Network, state: SimState, held?: Float64Arr
         sinkHeadM[k] = t.topM
         break
       }
+      case 'vessel': {
+        // Stepping: the vessel is in the solve. The instant: it is a held head, above, and not a link.
+        const i = link.vessel
+        on[k] = stepS === undefined ? 0 : 1
+        sinkHeadM[k] = vesselHeadM(net.vessels[i], vesselL[i])
+        break
+      }
       case 'tankOutlet':
         on[k] = empty[link.tank]
         sinkHeadM[k] = tanks[link.tank].baseM
@@ -180,7 +205,7 @@ export function solveHydraulics(net: Network, state: SimState, held?: Float64Arr
   const supplied = new Uint8Array(nN)
   const queue: number[] = []
   for (let i = 0; i < nN; i++) {
-    if (!Number.isNaN(fixedHead[i])) {
+    if (!Number.isNaN(fixedHead[i]) || vesselSeed[i]) {
       supplied[i] = 1
       queue.push(i)
     }
@@ -207,7 +232,8 @@ export function solveHydraulics(net: Network, state: SimState, held?: Float64Arr
   const drains = new Uint8Array(nN)
   const drainQueue: number[] = []
   links.forEach((link, k) => {
-    if (on[k] && link.to < 0 && !supplied[link.from] && !drains[link.from]) {
+    // (A bladder tank is a dead end, not a way out.)
+    if (on[k] && link.to < 0 && link.kind !== 'vessel' && !supplied[link.from] && !drains[link.from]) {
       drains[link.from] = 1
       drainQueue.push(link.from)
     }
@@ -242,6 +268,10 @@ export function solveHydraulics(net: Network, state: SimState, held?: Float64Arr
     }
   }
 
+  // A bladder tank with no water in it is a dead end: it takes water, never gives it.
+  const oneWay = (k: number): boolean => ONE_WAY[links[k].kind] || (links[k].kind === 'vessel' && vesselL[links[k].vessel] <= emptyBelowL)
+  const vesselOf = (k: number) => ({ info: net.vessels[links[k].vessel], startL: vesselL[links[k].vessel], stepS: stepS ?? 0 })
+
   const start = warm.get(net)
   const q = new Float64Array(nL)
   const open = new Uint8Array(nL).fill(1)
@@ -253,7 +283,7 @@ export function solveHydraulics(net: Network, state: SimState, held?: Float64Arr
     } else {
       q[k] = link.law === 'pump' ? Math.sqrt(link.h0 / link.r) / 2 : 1e-4
     }
-    if (!ONE_WAY[link.kind]) open[k] = 1
+    if (!oneWay(k)) open[k] = 1
     if (open[k] && q[k] === 0) q[k] = 1e-6
   }
 
@@ -282,7 +312,7 @@ export function solveHydraulics(net: Network, state: SimState, held?: Float64Arr
         let p: number
         let c: number
         if (open[k]) {
-          const [h, dh] = linkLoss(link, q[k], bScale[k])
+          const [h, dh] = linkLoss(link, q[k], bScale[k], link.law === 'vessel' ? vesselOf(k) : undefined)
           p = 1 / dh
           c = q[k] - p * h
         } else {
@@ -323,7 +353,7 @@ export function solveHydraulics(net: Network, state: SimState, held?: Float64Arr
     let changed = false
     for (const k of usedList) {
       const link = links[k]
-      if (!ONE_WAY[link.kind]) continue
+      if (!oneWay(k)) continue
       if (open[k]) {
         if (q[k] < -SHUT_BELOW_M3S) {
           open[k] = 0
@@ -341,7 +371,7 @@ export function solveHydraulics(net: Network, state: SimState, held?: Float64Arr
     }
     if (!changed) break
   }
-  for (const k of usedList) if (!open[k] || (ONE_WAY[links[k].kind] && q[k] < 0)) q[k] = 0
+  for (const k of usedList) if (!open[k] || (oneWay(k) && q[k] < 0)) q[k] = 0
   warm.set(net, { q: q.slice(), open: open.slice() })
 
   // The pressure of shut-in water: what it last had. Points joined by a path that passes both
@@ -416,13 +446,20 @@ export function solveHydraulics(net: Network, state: SimState, held?: Float64Arr
     if (t.outletNode < 0) return
     tankOutQ[i] = empty[i] ? -(used[t.outletLink] ? q[t.outletLink] : 0) : outOf(t.outletNode)
   })
+  // Flow into each bladder tank: stepping, the flow of its link; at the instant, what its node gives out.
+  const vesselQ = new Float64Array(net.vessels.length)
+  net.vessels.forEach((v, i) => {
+    if (v.node < 0) return
+    if (stepS === undefined) vesselQ[i] = vesselL[i] > emptyBelowL ? -outOf(v.node) : 0
+    else vesselQ[i] = used[v.link] ? q[v.link] : 0
+  })
   const mainsQ = new Float64Array(mains.length)
   mains.forEach((m, i) => {
     if (m.node < 0) return
     mainsQ[i] = Number.isNaN(fixedHead[m.node]) ? -(used[m.offLink] ? q[m.offLink] : 0) : outOf(m.node)
   })
 
-  return { net, supplied, held: heldPoint, headM: H, qM3S: q, used, open, sinkHeadM, tankInQ, tankOutQ, floatOpen, empty, mainsQ, shutIn, effHeadM, nextHeldM: effHeadM }
+  return { net, supplied, held: heldPoint, headM: H, qM3S: q, used, open, sinkHeadM, tankInQ, tankOutQ, floatOpen, empty, mainsQ, vesselQ, shutIn, effHeadM, nextHeldM: effHeadM }
 }
 
 export const hydraulicsFor = (doc: ProjectDoc, state: SimState): Hydraulics => solveHydraulics(compiled(doc), state)

@@ -154,6 +154,21 @@ export function solve(doc: ProjectDoc, rawState: SimState): Solution {
         parts[part.id] = { type: 'toilet', filling: toGoL > 0, toGoL, flowLMin: partFlow(part.id), pressureKPa: pressureOf(part.id, 'in') }
         break
       }
+      case 'bladderTank': {
+        const i = net.vessels.findIndex((v) => v.partId === part.id)
+        const waterL = Math.min(part.props.volumeL, Math.max(0, state.vesselWaterL?.[part.id] ?? 0))
+        parts[part.id] = {
+          type: 'bladderTank',
+          waterL,
+          volumeL: part.props.volumeL,
+          levelPct: (waterL / part.props.volumeL) * 100,
+          pressureKPa: pressureOf(part.id, 'port'),
+          flowLMin: toLMin(h.vesselQ[i]),
+          prechargeKPa: part.props.prechargeKPa,
+          ratedKPa: part.props.ratedKPa,
+        }
+        break
+      }
       case 'house':
         parts[part.id] = { type: 'house' }
         break
@@ -239,6 +254,53 @@ function recirculation(net: Network, h: Hydraulics, pumpId: string): { tank: num
     }
   }
   return null
+}
+
+/** Whether the water a bladder tank is giving out ends up in a tank's inlet, which is a real fault. */
+function vesselDrainsIntoTank(net: Network, h: Hydraulics, vesselNode: number): { tank: number; flowLMin: number } | null {
+  const { links } = net
+  const moving = (j: number) => h.used[j] && Math.abs(toLMin(h.qM3S[j])) >= STILL
+  const seen = new Set<number>([vesselNode])
+  const down = [vesselNode]
+  while (down.length) {
+    const n = down.pop()!
+    for (let i = 0; i < net.tanks.length; i++) {
+      if (net.tanks[i].inletNode === n && toLMin(h.tankInQ[i]) >= STILL) return { tank: i, flowLMin: toLMin(h.tankInQ[i]) }
+    }
+    for (const j of net.linksAt[n]) {
+      if (!moving(j)) continue
+      const link = links[j]
+      const from = h.qM3S[j] > 0 ? link.from : link.to
+      const to = h.qM3S[j] > 0 ? link.to : link.from
+      if (from === n && to >= 0 && !seen.has(to)) {
+        seen.add(to)
+        down.push(to)
+      }
+    }
+  }
+  return null
+}
+
+/** Whether water pushed by this pump can reach the node, by any way that does not go through a pump. */
+function fedBy(net: Network, pumpId: string, node: number): boolean {
+  const k = net.partLink.get(pumpId)
+  if (k === undefined) return false
+  const seen = new Set<number>([net.links[k].to])
+  const todo = [net.links[k].to]
+  while (todo.length) {
+    const n = todo.pop()!
+    if (n === node) return true
+    for (const j of net.linksAt[n]) {
+      const link = net.links[j]
+      if (link.kind === 'pump' || link.kind === 'vessel') continue
+      const other = link.from === n ? link.to : link.from
+      if (other >= 0 && !seen.has(other)) {
+        seen.add(other)
+        todo.push(other)
+      }
+    }
+  }
+  return false
 }
 
 function findings(doc: ProjectDoc, net: Network, h: Hydraulics, s: Solution, pressure: (number | null)[]): Finding[] {
@@ -334,6 +396,45 @@ function findings(doc: ProjectDoc, net: Network, h: Hydraulics, s: Solution, pre
       add('tank-full', 'note', r.floatShut ? `${name} is full and its float valve has shut.` : `${name} is full.`, [part.id])
     } else if (r.volumeL <= 0) {
       add('tank-empty', 'warning', `${name} is empty.`, [part.id])
+    }
+  }
+  for (const part of doc.parts) {
+    const r = s.parts[part.id]
+    if (r?.type !== 'bladderTank' || part.type !== 'bladderTank') continue
+    const name = label(part)
+    const i = net.vessels.findIndex((v) => v.partId === part.id)
+    const empty = r.waterL <= CONFIG.sim.vessel.emptyBelowL
+    if (empty) {
+      add('vessel-empty', 'note', `${name} has no water in it. It takes water once the pipes are above its air pre-charge of ${kPa(r.prechargeKPa)}.`, [part.id])
+    } else {
+      const moving = r.flowLMin >= STILL ? ' It is filling.' : r.flowLMin <= -STILL ? ' It is giving water out.' : ''
+      add('vessel-holding', 'note', `${name} holds ${litres(r.waterL)} of water${r.pressureKPa === null ? '' : ` at ${kPa(r.pressureKPa)}`}.${moving}`, [part.id])
+    }
+    if (r.pressureKPa !== null && r.pressureKPa > r.ratedKPa) {
+      add('vessel-over-rated', 'warning', `${name} is at ${kPa(r.pressureKPa)}, above its rated pressure of ${kPa(r.ratedKPa)}.`, [part.id])
+    }
+    for (const other of doc.parts) {
+      if (other.type !== 'autoPump' || !fedBy(net, other.id, net.vessels[i].node)) continue
+      if (r.prechargeKPa >= other.props.startKPa) {
+        add(
+          'vessel-precharge-high',
+          'warning',
+          `${name} has an air pre-charge of ${kPa(r.prechargeKPa)}, which is not below the start pressure of ${kPa(other.props.startKPa)} of ${label(other)}. The vessel would hold no water by the time the pump starts, so it cannot help.`,
+          [part.id, other.id],
+        )
+      }
+    }
+    if (r.flowLMin <= -STILL) {
+      const loop = vesselDrainsIntoTank(net, h, net.vessels[i].node)
+      if (loop) {
+        const tank = net.partById.get(net.tanks[loop.tank].partId)!
+        add(
+          'vessel-draining',
+          'warning',
+          `${name} is emptying into ${label(tank)} at ${flowWords(loop.flowLMin)}. Its water goes back to the tank instead of to the taps. A check valve on the wrong side of it can cause this.`,
+          [part.id, tank.id],
+        )
+      }
     }
   }
   for (const part of doc.parts) {
