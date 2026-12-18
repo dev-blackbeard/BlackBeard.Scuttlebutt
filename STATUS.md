@@ -16,6 +16,7 @@
 - Projects: create, open, duplicate, rename and delete, stored in the database. Changes save by themselves, with undo and redo.
 - The shared model, each part's connection points, reading a document from outside, and the sample project as data, with tests.
 - The Setup tab: build a system by dragging parts and clicking to join them. The drawing is ready for the Test tab to drive.
+- BlackBeard branding: the mark in the header, on the password page and in the browser tab, and a splash when the app opens (`?splash` shows it again).
 - The public check on every commit and push.
 
 ## Known gaps

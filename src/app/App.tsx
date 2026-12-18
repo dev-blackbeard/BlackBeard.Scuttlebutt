@@ -1,6 +1,9 @@
 // The app: the header, and the screen the address asks for.
 import { useEffect } from 'react'
+import { BRAND } from '../shared/brand'
 import { CONFIG } from '../shared/config'
+import { BrandMark } from './brand/BrandMark'
+import { Splash } from './brand/Splash'
 import { navigate, parseRoute, usePath } from './core'
 import { Projects } from './pages/Projects'
 import { ProjectScreen } from './project/ProjectScreen'
@@ -21,7 +24,9 @@ export function App() {
 
   return (
     <div className="app">
+      <Splash />
       <header className="app-header">
+        <BrandMark className="app-brand" label={BRAND.name} />
         <button type="button" className="app-name" data-control-id="header.home" onClick={() => navigate('/')}>
           {CONFIG.appName}
         </button>

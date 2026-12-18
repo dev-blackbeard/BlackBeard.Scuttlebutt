@@ -49,3 +49,9 @@ When the supply fails, the street pipe is not sealed: it is empty and at no pres
 ## 12. The sample has two check valves between the pump and the street
 
 The engine showed that with the bypass check valve in place, taking out the mains check valve alone lets nothing back into the street: the bypass one still holds. The sample keeps both, because a real installation has one at the meter and one on the bypass, and the lesson is worth seeing: the story for backflow takes both out.
+
+## 13. The splash is a page, not a curtain
+
+The app opens with a short splash: the BlackBeard mark, faint, with two sparks for eyes; the app's name; and a pipe under the name that fills with water as the name appears. The BlackBeard mark and name sit at the foot of it. It lies over the app while the app loads underneath, so it costs no time, and it clears by fading. It shows once per browser tab, any click or key clears it, and people who ask their device for less motion get it still. A browser test never sees it, so tests neither wait for it nor click through it; `?splash` in the address shows it again.
+
+The mark is also in the header, on the password page and in the browser tab. The tab icon is the one thing the Worker serves without the site password, because the password page needs it and it is only the logo.

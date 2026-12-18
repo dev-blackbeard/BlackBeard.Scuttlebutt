@@ -85,3 +85,5 @@ Make it long: the gate's code is public. Changing it signs everyone out.
 ## Licence
 
 Apache 2.0. See [`LICENSE`](LICENSE).
+
+The BlackBeard name and logo are not part of that licence. The logo lives in one file, [`src/shared/brand.ts`](src/shared/brand.ts); if you run your own copy of this app, put your own mark there.

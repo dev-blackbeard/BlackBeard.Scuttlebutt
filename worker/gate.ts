@@ -9,6 +9,7 @@
 // - API calls may also pass with `Authorization: Bearer <site password>`.
 import type { MiddlewareHandler } from 'hono'
 import { CONFIG } from '../src/shared/config'
+import { BRAND } from '../src/shared/brand'
 
 export interface GateBindings {
   SITE_PASSWORD?: string
@@ -76,11 +77,15 @@ function gatePage(next: string, message = ''): string {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, nofollow" />
 <title>${CONFIG.appName}: private</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <style>
   html, body { height: 100%; margin: 0; }
   body { display: flex; align-items: center; justify-content: center; background: #0C1E31; color: #fff; font: 15px system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
   form { background: #0C1E31; border: 1px solid rgba(255,255,255,0.25); border-radius: 20px; padding: 28px; width: 340px; display: flex; flex-direction: column; gap: 14px; }
   h1 { font-size: 20px; margin: 0; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand svg { height: 44px; width: auto; flex: none; }
+  .brand small { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.24em; color: rgba(255,255,255,0.6); margin-top: 2px; }
   p { margin: 0; color: rgba(255,255,255,0.8); }
   label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: rgba(255,255,255,0.8); }
   input { font: inherit; padding: 8px 10px; border: 1px solid rgba(255,255,255,0.25); border-radius: 5px; background: #06182B; color: #fff; }
@@ -92,7 +97,10 @@ function gatePage(next: string, message = ''): string {
 </head>
 <body>
 <form method="post" action="/gate/login" data-site-gate="locked">
-  <h1>${CONFIG.appName}</h1>
+  <div class="brand">
+    <svg viewBox="0 0 ${BRAND.mark.width} ${BRAND.mark.height}" role="img" aria-label="${BRAND.name}"><path fill="#fff" fill-rule="evenodd" d="${BRAND.mark.path}"/></svg>
+    <div><h1>${CONFIG.appName}</h1><small>${BRAND.name.toUpperCase()}</small></div>
+  </div>
   <p>This site is private. Enter the site password you were given.</p>
   ${message ? `<p class="error" role="alert">${escapeHtml(message)}</p>` : ''}
   <label>Site password

@@ -14,6 +14,33 @@ export const CONFIG = {
     attemptWindowMinutes: 15,
   },
 
+  /** The splash shown when the app opens (src/app/brand). */
+  splash: {
+    /** One line under the name. */
+    tagline: 'A plumbing simulator for home water backup',
+    /** How long the picture takes to draw itself in. */
+    runMs: 1500,
+    /** How long it then rests before it clears. */
+    holdMs: 550,
+    /** How long it takes to clear, and to clear when someone skips it. */
+    fadeMs: 350,
+    /** For people who ask their device for less motion: shown still, for this long. */
+    stillMs: 900,
+    /** The longest the splash waits for the heading font before it starts anyway. */
+    fontWaitMs: 400,
+    /** Kept in the tab's own storage, so the splash shows once per tab and not on every reload. */
+    seenKey: 'scuttlebutt.splash.seen',
+    /** Add this to the address (`?splash`) to see the splash again. */
+    replayParam: 'splash',
+  },
+
+  /** The browser tab icon: the mark on a tile of the page colour (worker/index.ts serves it). */
+  brandIcon: {
+    background: '#0C1E31',
+    foreground: '#FFFFFF',
+    cacheSeconds: 86_400,
+  },
+
   /** Limits the API enforces on what it stores. */
   limits: {
     nameMax: 80,

@@ -1,0 +1,47 @@
+/* The splash and the small BlackBeard mark in the header. Colours are the theme's tokens (app.css).
+   Every step of the splash is timed as a share of --splash-run, which the component sets from
+   CONFIG.splash, so the numbers live in one place. */
+
+.app-brand { height: 26px; width: auto; color: var(--text); flex: none; margin-right: calc(var(--s2) * -1); }
+
+.splash {
+  position: fixed; inset: 0; z-index: 1000; background: var(--control); color: var(--text);
+  display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: default; user-select: none;
+  transition: opacity var(--splash-fade) ease-out, transform var(--splash-fade) ease-out;
+}
+.splash.is-leaving { opacity: 0; transform: scale(1.03); pointer-events: none; }
+.splash-stage { width: 100%; height: 100%; display: block; }
+
+.splash-mark { fill: var(--secondary-pressed); transform-box: fill-box; transform-origin: center; animation: splash-mark calc(var(--splash-run) * 0.45) ease-out both; }
+.splash-spark { fill: var(--primary-hover); animation: splash-appear calc(var(--splash-run) * 0.25) ease-out calc(var(--splash-run) * 0.2) both; }
+.splash-spark-glow { opacity: 0.22; }
+
+.splash-word {
+  fill: var(--text); font-family: var(--font-heading); font-weight: 700; letter-spacing: 4px;
+  animation: splash-reveal calc(var(--splash-run) * 0.55) cubic-bezier(0.45, 0, 0.25, 1) calc(var(--splash-run) * 0.4) both;
+}
+.splash-pipe, .splash-water { stroke-width: 8; stroke-linecap: round; fill: none; }
+.splash-pipe { stroke: var(--secondary-hover); animation: splash-appear calc(var(--splash-run) * 0.25) ease-out calc(var(--splash-run) * 0.2) both; }
+.splash-water {
+  stroke: var(--water); stroke-dasharray: 1; stroke-dashoffset: 0;
+  animation: splash-fill calc(var(--splash-run) * 0.55) cubic-bezier(0.45, 0, 0.25, 1) calc(var(--splash-run) * 0.4) both;
+}
+.splash-tagline { fill: var(--text-3); font-family: var(--font-ui); font-weight: 500; font-size: 24px; letter-spacing: 0.5px; animation: splash-appear calc(var(--splash-run) * 0.2) ease-out calc(var(--splash-run) * 0.8) both; }
+
+.splash-brand {
+  position: absolute; left: 0; right: 0; bottom: 4vh; display: flex; align-items: center; justify-content: center; gap: 10px;
+  color: var(--text-2); font-family: var(--font-heading); font-weight: 600; font-size: 15px; letter-spacing: 0.28em;
+  animation: splash-appear calc(var(--splash-run) * 0.3) ease-out calc(var(--splash-run) * 0.1) both;
+}
+.splash-brand-mark { height: 34px; width: auto; }
+
+/* Until the heading font is in, hold everything at its first frame. */
+.splash.is-waiting * { animation-play-state: paused; }
+/* For people who ask for less motion: the finished picture, still. */
+.splash.is-still * { animation: none; }
+.splash.is-still { transition: opacity var(--splash-fade) linear; transform: none; }
+
+@keyframes splash-mark { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: scale(1); } }
+@keyframes splash-appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes splash-reveal { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% 0 -20% 0); } }
+@keyframes splash-fill { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }

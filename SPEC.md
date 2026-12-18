@@ -106,6 +106,8 @@ Things to try: mains on (the tank fills, the house runs on the mains); mains off
 
 A dark theme, defined once as tokens at the top of `src/app/app.css`. Barlow for text, Barlow Condensed for headings, both bundled. Buttons are secondary unless they are the one main action on the screen. Each feature keeps its styles in its own file and uses the tokens.
 
+The BlackBeard mark (`src/shared/brand.ts`) is in the header, on the password page and in the browser tab. A short splash shows the mark and the app's name when the app opens, once per tab; see decision 13.
+
 Every control carries a `data-control-id` so a browser test can find it.
 
 ## 8. Done means
