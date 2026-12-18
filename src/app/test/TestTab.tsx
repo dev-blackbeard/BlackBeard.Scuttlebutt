@@ -6,7 +6,8 @@ import { partLabel } from '../../shared/parts'
 import { navigate, parseRoute, projectPath, usePath } from '../core'
 import { Diagram, type DiagramHandle } from '../diagram/Diagram'
 import type { TestTabProps } from '../project/tabs'
-import { Findings } from './Findings'
+import { useLayout } from '../layout/useLayout'
+import { FindingsPanel, FindingsSheet } from './Findings'
 import * as R from './run'
 import { Transport } from './Transport'
 import { buildView } from './view'
@@ -37,6 +38,7 @@ export function TestTab({ doc }: TestTabProps) {
   const [focus, setFocus] = useState<Finding | null>(null)
   const [pinned, setPinned] = useState<Finding | null>(null)
   const [menu, setMenu] = useState<{ partId: string; x: number; y: number } | null>(null)
+  const layout = useLayout()
   const stage = useRef<HTMLDivElement>(null)
   const diagram = useRef<DiagramHandle>(null)
 
@@ -102,84 +104,103 @@ export function TestTab({ doc }: TestTabProps) {
 
   const menuPart = menu ? doc.parts.find((p) => p.id === menu.partId) : null
 
-  return (
-    <div className="test" data-control-id="test">
-      <div className="test-stage" ref={stage}>
-        <Diagram
-          ref={diagram}
-          doc={doc}
-          controlId="diagram"
-          pipeStates={view.pipeStates}
-          partStates={view.partStates}
-          readouts={view.readouts}
-          highlight={view.highlight}
-          clickableParts={view.clickable}
-          onPartClick={(id, e) => {
-            const part = doc.parts.find((p) => p.id === id)
-            if (!part || looking) return
-            if (part.type === 'tank') {
-              const box = stage.current?.getBoundingClientRect()
-              setMenu({ partId: id, x: e.clientX - (box?.left ?? 0), y: e.clientY - (box?.top ?? 0) })
-            } else if (part.type === 'toilet') {
-              setMenu(null)
-              act(() => R.flush(run, id))
-            } else {
-              setMenu(null)
-              act(() => R.flip(run, id))
-            }
-          }}
-          showLengths={false}
-          showPorts={false}
-        />
-        {looking && (
-          <div className="test-looking" data-control-id="test.looking" role="status">
-            Looking at {R.clockText(state.tS)}, in the past. Switches are locked.
-          </div>
-        )}
-        {menu && menuPart && (
-          <>
-            <div className="test-menu-backdrop" onPointerDown={() => setMenu(null)} />
-            <div className="test-menu" style={{ left: menu.x, top: menu.y }} role="menu" data-control-id={`test.tank.${menu.partId}.menu`}>
-              <div className="test-menu-title">{partLabel(menuPart)}</div>
-              {(['empty', 'half', 'full'] as const).map((level) => (
-                <button
-                  key={level}
-                  type="button"
-                  className="small"
-                  data-control-id={`test.tank.${menu.partId}.${level}`}
-                  onClick={() => {
-                    act(() => R.setTank(run, menu.partId, level))
-                    setMenu(null)
-                  }}
-                >
-                  Set to {level}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        {/* The same readouts as plain text, for a screen reader and for the browser test. */}
-        <ul className="test-readings" data-control-id="test.readings">
-          {Object.entries(view.readouts).map(([id, r]) => (
-            <li key={id} data-control-id={`test.reading.${id}`}>
-              {partLabel(doc.parts.find((p) => p.id === id)!)}: {r.lines.join(', ')}
-            </li>
-          ))}
-        </ul>
-        <p className="test-hint muted" data-control-id="test.hint">
-          Click the mains, pumps, valves and taps to switch them. A pump with a controller switches between auto and off; if it has stopped for lack of water, a click presses Reset. Click a toilet to flush it. Click a tank to set its level.
-        </p>
-      </div>
-      <Findings
-        findings={solution.findings}
-        pinned={pinned}
-        onFocus={setFocus}
-        onPin={(f) => setPinned((p) => (p && p.code === f.code && p.text === f.text ? null : f))}
-      />
-      <Transport run={run} state={state} onChange={() => redraw()} />
-      <p className="test-note muted" data-control-id="test.notmodelled">
-        Not modelled: air in pipes and priming, pipes draining down, water hammer, hot water. A pipe either has water or it has not.
+  const help = (
+    <>
+      <p data-control-id="test.hint">
+        Click the mains, pumps, valves and taps to switch them. A pump with a controller switches between auto and off; if it has stopped for lack of water, a click presses Reset. Click a toilet to flush it. Click a tank to set its level.
+        {layout.compact ? ' On a touch screen: tap instead of click, drag with one finger to move the drawing, and pinch with two to zoom.' : ''}
       </p>
+      <p data-control-id="test.notmodelled">Not modelled: air in pipes and priming, pipes draining down, water hammer, hot water. A pipe either has water or it has not.</p>
+    </>
+  )
+  const findingsProps = {
+    findings: solution.findings,
+    pinned,
+    onFocus: setFocus,
+    onPin: (f: Finding) => setPinned((p) => (p && p.code === f.code && p.text === f.text ? null : f)),
+  }
+
+  return (
+    <div className={'test' + (layout.compact ? ' is-compact' : '')} data-control-id="test">
+      <div className="test-main">
+        <div className="test-stage" ref={stage}>
+          <Diagram
+            ref={diagram}
+            doc={doc}
+            controlId="diagram"
+            pipeStates={view.pipeStates}
+            partStates={view.partStates}
+            readouts={view.readouts}
+            highlight={view.highlight}
+            clickableParts={view.clickable}
+            onPartClick={(id, e) => {
+              const part = doc.parts.find((p) => p.id === id)
+              if (!part || looking) return
+              if (part.type === 'tank') {
+                const box = stage.current?.getBoundingClientRect()
+                setMenu({ partId: id, x: e.clientX - (box?.left ?? 0), y: e.clientY - (box?.top ?? 0) })
+              } else if (part.type === 'toilet') {
+                setMenu(null)
+                act(() => R.flush(run, id))
+              } else {
+                setMenu(null)
+                act(() => R.flip(run, id))
+              }
+            }}
+            showLengths={false}
+            showPorts={false}
+          />
+          {looking && (
+            <div className="test-looking" data-control-id="test.looking" role="status">
+              Looking at {R.clockText(state.tS)}, in the past. Switches are locked.
+            </div>
+          )}
+          {menu && menuPart && (
+            <>
+              <div className="test-menu-backdrop" onPointerDown={() => setMenu(null)} />
+              <div
+                className={'test-menu' + (layout.compact ? ' is-sheet' : '')}
+                style={layout.compact ? undefined : { left: menu.x, top: menu.y }}
+                role="menu"
+                data-control-id={`test.tank.${menu.partId}.menu`}
+                onKeyDown={(e) => e.key === 'Escape' && setMenu(null)}
+              >
+                <div className="test-menu-title">{partLabel(menuPart)}</div>
+                {(['empty', 'half', 'full'] as const).map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    className="small"
+                    data-control-id={`test.tank.${menu.partId}.${level}`}
+                    onClick={() => {
+                      act(() => R.setTank(run, menu.partId, level))
+                      setMenu(null)
+                    }}
+                  >
+                    Set to {level}
+                  </button>
+                ))}
+                {layout.compact && (
+                  <button type="button" className="small" data-control-id={`test.tank.${menu.partId}.cancel`} onClick={() => setMenu(null)}>
+                    Cancel
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+          {/* The same readouts as plain text, for a screen reader and for the browser test. */}
+          <ul className="test-readings" data-control-id="test.readings">
+            {Object.entries(view.readouts).map(([id, r]) => (
+              <li key={id} data-control-id={`test.reading.${id}`}>
+                {partLabel(doc.parts.find((p) => p.id === id)!)}: {r.lines.join(', ')}
+              </li>
+            ))}
+          </ul>
+          {layout.compact && <FindingsSheet {...findingsProps} landscape={layout.landscape} />}
+        </div>
+        {!layout.compact && <FindingsPanel {...findingsProps} defaultOpen={layout.widthClass === 'large'} />}
+      </div>
+      <Transport run={run} state={state} onChange={() => redraw()} compact={layout.compact} help={help} />
     </div>
   )
 }

@@ -133,12 +133,17 @@ export function drawingBox(doc: ProjectDoc): { minX: number; minY: number; maxX:
 export function viewToFit(box: { minX: number; minY: number; maxX: number; maxY: number } | null, width: number, height: number, maxK = 1.4): View {
   if (!box) return { x: width * 0.12, y: height * 0.8, k: 1 }
   const m = D.fitMarginSquares
+  // On a narrow window the room is a share of the width, not more than the drawing itself can spare.
+  const cap = (px: number) => Math.min(px, width * 0.12)
+  const pad = { left: cap(D.fitPadPx.left), right: cap(D.fitPadPx.right), top: D.fitPadPx.top, bottom: D.fitPadPx.bottom }
   const w = box.maxX - box.minX + 2 * m
   const h = box.maxY - box.minY + 2 * m
-  const k = clampZoom(Math.min(maxK, width / (w * S), height / (h * S)))
+  const availW = Math.max(40, width - pad.left - pad.right)
+  const availH = Math.max(40, height - pad.top - pad.bottom)
+  const k = clampZoom(Math.min(maxK, availW / (w * S), availH / (h * S)))
   const cx = (box.minX + box.maxX) / 2
   const cy = (box.minY + box.maxY) / 2
-  return { x: width / 2 - cx * S * k, y: height / 2 + cy * S * k, k }
+  return { x: pad.left + availW / 2 - cx * S * k, y: pad.top + availH / 2 + cy * S * k, k }
 }
 
 function hitOf(target: EventTarget | null): Hit {
@@ -396,46 +401,124 @@ export function Diagram({ doc, pipeStates, partStates, readouts, highlight, onPa
   }, [zoomAt])
 
   // ---- pointer
-  const gesture = useRef<{ kind: 'pan' | 'claimed'; hit: Hit; startX: number; startY: number; view: View; moved: boolean } | null>(null)
+  // One finger or the mouse pans (or is taken by the tab). Two fingers pinch: zoom about the point
+  // between them. A press that moved, or that was ever part of a pinch, is never a tap.
+  const gesture = useRef<{ kind: 'pan' | 'claimed'; hit: Hit; startX: number; startY: number; view: View; moved: boolean; touch: boolean } | null>(null)
+  const pointers = useRef(new Map<number, { x: number; y: number }>())
+  const pinch = useRef<{ dist: number; midX: number; midY: number; view: View } | null>(null)
+
+  const localPoint = (e: { x: number; y: number }) => {
+    const r = svg.current?.getBoundingClientRect()
+    return { x: e.x - (r?.left ?? 0), y: e.y - (r?.top ?? 0) }
+  }
+  const startPinch = () => {
+    const [a, b] = [...pointers.current.values()]
+    const pa = localPoint(a)
+    const pb = localPoint(b)
+    pinch.current = { dist: Math.max(1, Math.hypot(pa.x - pb.x, pa.y - pb.y)), midX: (pa.x + pb.x) / 2, midY: (pa.y + pb.y) / 2, view: viewRef.current }
+  }
+
+  /** A tap with a finger: the clickable part nearest the finger, if any is within reach. A part
+   *  drawn smaller than the touch target is given a target of that size round its middle; where
+   *  two such areas overlap, the nearer part wins. */
+  const touchPart = (e: { clientX: number; clientY: number }): string | null => {
+    const at = toWorld(e.clientX, e.clientY)
+    if (!at) return null
+    const reach = CONFIG.layout.targetTouchPx / (S * viewRef.current.k)
+    let best: { id: string; d: number; c: number } | null = null
+    for (const part of docRef.current.parts) {
+      if (!canClick(part.id)) continue
+      const b = boundsOf(part, docRef.current.gridM)
+      const padX = Math.max(0, (reach - (b.maxX - b.minX)) / 2)
+      const padY = Math.max(0, (reach - (b.maxY - b.minY)) / 2)
+      const dx = Math.max(b.minX - padX - at.x, 0, at.x - (b.maxX + padX))
+      const dy = Math.max(b.minY - padY - at.y, 0, at.y - (b.maxY + padY))
+      if (dx > 0 || dy > 0) continue
+      const ox = Math.max(b.minX - at.x, 0, at.x - b.maxX)
+      const oy = Math.max(b.minY - at.y, 0, at.y - b.maxY)
+      const d = Math.hypot(ox, oy)
+      const c = Math.hypot((b.minX + b.maxX) / 2 - at.x, (b.minY + b.maxY) / 2 - at.y)
+      if (!best || d < best.d || (d === best.d && c < best.c)) best = { id: part.id, d, c }
+    }
+    return best?.id ?? null
+  }
 
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
     if (e.button !== 0 && e.button !== 1) return
+    const touch = e.pointerType === 'touch'
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    e.currentTarget.setPointerCapture(e.pointerId)
+    if (pointers.current.size === 2 && gesture.current?.kind !== 'claimed') {
+      if (gesture.current) gesture.current.moved = true
+      startPinch()
+      setPanning(true)
+      return
+    }
+    if (pointers.current.size > 1) return
     const at = toWorld(e.clientX, e.clientY)
     if (!at) return
     const hit = hitOf(e.target)
     const claimed = e.button === 0 && pointer?.onDown?.(hit, at, e) === true
-    gesture.current = { kind: claimed ? 'claimed' : 'pan', hit, startX: e.clientX, startY: e.clientY, view: viewRef.current, moved: false }
-    e.currentTarget.setPointerCapture(e.pointerId)
+    gesture.current = { kind: claimed ? 'claimed' : 'pan', hit, startX: e.clientX, startY: e.clientY, view: viewRef.current, moved: false, touch }
   }
   const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (pinch.current && pointers.current.size >= 2) {
+      const [a, b] = [...pointers.current.values()]
+      const pa = localPoint(a)
+      const pb = localPoint(b)
+      const p = pinch.current
+      const k = clampZoom(p.view.k * (Math.hypot(pa.x - pb.x, pa.y - pb.y) / p.dist))
+      const ratio = k / p.view.k
+      const mx = (pa.x + pb.x) / 2
+      const my = (pa.y + pb.y) / 2
+      setView({ k, x: mx - (p.midX - p.view.x) * ratio, y: my - (p.midY - p.view.y) * ratio })
+      return
+    }
     const at = toWorld(e.clientX, e.clientY)
     if (at) pointer?.onMove?.(at, e)
     const g = gesture.current
     if (!g) return
     const dx = e.clientX - g.startX
     const dy = e.clientY - g.startY
-    if (!g.moved && Math.hypot(dx, dy) >= D.dragStartPx) g.moved = true
+    if (!g.moved && Math.hypot(dx, dy) >= (g.touch ? D.touchSlopPx : D.dragStartPx)) g.moved = true
     if (g.kind === 'pan' && g.moved) {
       setPanning(true)
       setView({ ...g.view, x: g.view.x + dx, y: g.view.y + dy })
     }
   }
   const onPointerUp = (e: ReactPointerEvent<SVGSVGElement>) => {
+    pointers.current.delete(e.pointerId)
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
+    if (pinch.current) {
+      // A finger lifted from a pinch: the other carries on as a pan, never as a tap.
+      pinch.current = null
+      const rest = [...pointers.current.values()][0]
+      if (rest && gesture.current) gesture.current = { ...gesture.current, kind: 'pan', moved: true, startX: rest.x, startY: rest.y, view: viewRef.current }
+      else {
+        gesture.current = null
+        setPanning(false)
+      }
+      return
+    }
     const g = gesture.current
     gesture.current = null
     setPanning(false)
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
     if (!g) return
     const at = toWorld(e.clientX, e.clientY)
     if (!at) return
     if (g.kind === 'claimed') pointer?.onUp?.(g.hit, at, e, g.moved)
     else if (!g.moved) {
-      pointer?.onClick?.(g.hit, at, e)
-      if (g.hit.kind === 'part') onPartClick?.(g.hit.id, e)
-      if (g.hit.kind === 'pipe') onPipeClick?.(g.hit.id, e)
+      // A finger is wider than a part: find the part it meant.
+      const hit: Hit = g.touch && g.hit.kind !== 'port' ? (() => { const id = touchPart(e); return id ? { kind: 'part' as const, id } : g.hit })() : g.hit
+      pointer?.onClick?.(hit, at, e)
+      if (hit.kind === 'part') onPartClick?.(hit.id, e)
+      if (hit.kind === 'pipe') onPipeClick?.(hit.id, e)
     }
   }
-  const onPointerCancel = () => {
+  const onPointerCancel = (e: ReactPointerEvent<SVGSVGElement>) => {
+    pointers.current.delete(e.pointerId)
+    pinch.current = null
     gesture.current = null
     setPanning(false)
   }

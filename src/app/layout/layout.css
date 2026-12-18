@@ -1,0 +1,31 @@
+/* Shared layout pieces: side panels, help notes and the phone menu. Tokens are in app.css. */
+.side-panel { flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-left: 1px solid var(--line); }
+.side-panel.is-open { width: var(--side-panel-w); }
+.side-panel.is-rail { width: var(--side-rail-w); align-items: center; }
+.side-panel-head { flex: none; display: flex; align-items: center; gap: var(--s2); min-height: var(--bar-h); padding: 0 var(--s1) 0 var(--s3); border-bottom: 1px solid var(--line); }
+.side-panel.is-rail .side-panel-head { padding: 0; justify-content: center; border-bottom: none; }
+.app .side-panel-title { margin: 0; font-size: 18px; }
+.side-panel-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--s2) var(--s3) var(--s3); }
+.side-panel-rail { display: flex; flex-direction: column; align-items: center; gap: var(--s2); padding-top: var(--s1); }
+.app .side-panel-toggle { min-width: var(--target-min); }
+
+/* badges: how many warnings and notes */
+.badge { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 24px; height: 24px; padding: 0 var(--s1); border-radius: 12px; background: var(--neutral); color: var(--page); font-size: 12px; font-weight: 700; }
+.badge-warning { background: var(--warning); }
+.badges { display: inline-flex; gap: var(--s1); }
+.side-panel.is-rail .badges { flex-direction: column; }
+
+/* help */
+.help { position: relative; display: inline-flex; }
+.app .help-button { min-width: var(--target); border-radius: 50%; font-weight: 700; }
+.help-note { position: absolute; right: 0; z-index: 60; width: min(340px, calc(100vw - 16px)); padding: var(--s2) var(--s3); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-button); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6); font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.help-note p { margin: 0 0 var(--s2); }
+.help-note p:last-child { margin-bottom: 0; }
+.help-above { bottom: calc(100% + var(--s1)); }
+.help-below { top: calc(100% + var(--s1)); }
+
+/* the phone menu */
+.menu { position: relative; }
+.menu-list { position: absolute; right: 0; top: calc(100% + var(--s1)); z-index: 80; min-width: 200px; display: flex; flex-direction: column; padding: var(--s1); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-button); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6); }
+.app .menu-list button, .app .menu-list form button { width: 100%; justify-content: flex-start; text-align: left; border-color: transparent; background: transparent; }
+.menu-list form { margin: 0; }

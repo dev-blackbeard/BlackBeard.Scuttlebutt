@@ -9,3 +9,16 @@
 .choice { border: 1px solid var(--line); border-radius: var(--radius-button); display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--s3); margin: 0; }
 .choice legend { font-size: 12px; color: var(--text-2); padding: 0 var(--s1); }
 .choice label { display: flex; align-items: center; gap: var(--s2); cursor: pointer; }
+
+/* A phone: one column of cards. Nothing depends on hover; each action is a finger-sized button. */
+.app.is-compact .title-row { flex-direction: column; align-items: stretch; }
+.app.is-compact .title-actions { flex-direction: column; }
+.app.is-compact .project-table, .app.is-compact .project-table tbody { display: block; background: transparent; border: none; }
+.app.is-compact .project-table thead { display: none; }
+.app.is-compact .project-table tr { display: grid; grid-template-columns: 1fr; gap: var(--s1); padding: var(--s3); margin-bottom: var(--s2); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-panel); }
+.app.is-compact .project-table td { display: block; padding: 0; border: none; white-space: normal; }
+.app.is-compact .project-cell-name a { display: block; font-size: 18px; padding: var(--s1) 0; min-height: var(--target-touch); line-height: calc(var(--target-touch) - 2 * var(--s1)); }
+.app.is-compact .project-cell-description { max-width: none; white-space: normal; }
+.app.is-compact .row-actions { display: flex; gap: var(--s2); text-align: left; margin-top: var(--s1); }
+.app.is-compact .row-actions button { flex: 1; margin: 0; }
+.app.is-compact .project-table tbody tr { cursor: pointer; }
