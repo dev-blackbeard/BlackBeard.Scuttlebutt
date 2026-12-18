@@ -186,6 +186,8 @@ export interface TimelineEvent {
   /** For example "Mains off" or "Pump on". */
   label: string
   partId: string | null
+  /** Nobody clicked: a pump's controller did it by itself. */
+  byItself?: boolean
 }
 
 /** A controller started or stopped a pump by itself. `state` is the system just after. */

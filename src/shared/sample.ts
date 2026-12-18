@@ -101,12 +101,12 @@ export function sampleDoc(): ProjectDoc {
 
 export const AUTO_SAMPLE_NAME = 'House with automatic pump'
 export const AUTO_SAMPLE_DESCRIPTION = [
-  'The same house, with a pump that has an automatic controller. It starts when the pressure falls and stops when the water stops. Its check valve is built in, so there is no separate one.',
+  'The same house, with a self-starting pump.',
   'Things to try in Test:',
-  '1. Mains on, open a tap: the pump stands by, and the mains feeds the house.',
-  '2. Close the taps and turn the mains off: the pump still stands by, because the bypass check valve keeps the pressure in. Open a tap and the pump starts at once. Close the tap and it stops about 10 seconds later.',
-  '3. In Setup, delete the bypass check valve and the mains check valve. Turn the mains off: the pump starts the moment the mains goes, and water runs back into the street.',
-  '4. Put them back, then delete only the bypass check valve. Turn the mains off: the pump starts at once and keeps running, sending water round into its own tank. It stays on until the tank is full.',
+  '1. Mains on, open a tap: the pump stands by and the mains feeds the house.',
+  '2. Taps closed, mains off: the pump stands by, because the bypass check valve holds the pressure in. Open a tap: it starts. Close it: it stops about 10 s later.',
+  '3. In Setup, delete the bypass and mains check valves. Mains off: the pump starts at once and water runs back into the street.',
+  '4. Undo, then delete only the bypass check valve. Mains off: the pump starts and keeps running, sending water round into its own tank. Nothing reaches the street.',
 ].join('\n')
 
 /** The sample house with the pump swapped for a pump with a controller, and the pump's own check valve left out. */
@@ -114,7 +114,7 @@ export function autoSampleDoc(): ProjectDoc {
   const doc = sampleDoc()
   const parts = doc.parts
     .filter((p) => p.id !== 'c-pump')
-    .map((p): Part => (p.id === 'pump' ? newPart('autoPump', 'pump', p.x, p.y, { name: 'Pump with controller' }) : p))
+    .map((p): Part => (p.id === 'pump' ? newPart('autoPump', 'pump', p.x, p.y, { name: 'Pump' }) : p))
   // The pump's outlet now goes straight to the house line.
   const pipes = doc.pipes
     .filter((p) => p.a.partId !== 'c-pump' && p.b.partId !== 'c-pump')

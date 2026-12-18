@@ -30,7 +30,7 @@ describe('the pump with a controller, in the second sample', () => {
     expect(s.parts['tap-kitchen']).toMatchObject({ type: 'outlet', open: true })
     expect((s.parts['tap-kitchen'] as { flowLMin: number }).flowLMin).toBeGreaterThan(10)
     expect(reading(s).flowLMin).toBe(0)
-    expect(s.findings.find((f) => f.code === 'autopump-standing-by')?.text).toMatch(/^Pump with controller is standing by: the pipes after it are at \d+ kPa, above its start pressure of 150 kPa\./)
+    expect(s.findings.find((f) => f.code === 'autopump-standing-by')?.text).toMatch(/^Pump is standing by: the pipes after it are at \d+ kPa, above its start pressure of 150 kPa\./)
   })
 
   it('stays off when the mains is cut with every tap closed: the bypass check valve holds the pressure in', () => {
@@ -40,7 +40,7 @@ describe('the pump with a controller, in the second sample', () => {
     const s = solve(d, state)
     expect(reading(s)).toMatchObject({ running: false, standingBy: true, holding: true })
     expect(reading(s).outletKPa!).toBeGreaterThan(350)
-    expect(s.findings.find((f) => f.code === 'autopump-standing-by')?.text).toMatch(/^Pump with controller is standing by: the pipes after it hold \d+ kPa, above its start pressure of 150 kPa\./)
+    expect(s.findings.find((f) => f.code === 'autopump-standing-by')?.text).toMatch(/^Pump is standing by: the pipes after it hold \d+ kPa, above its start pressure of 150 kPa\./)
     expect(codes(s)).toContain('check-valve-holding')
     // Time passes and nothing happens.
     const later = advanceWithEvents(d, state, 1800)
@@ -53,7 +53,7 @@ describe('the pump with a controller, in the second sample', () => {
     const d = autoSampleDoc()
     const cut = flip(d, start(d), { mains: false }).state
     const opened = flip(d, cut, { 'tap-kitchen': true })
-    expect(opened.events.map((e) => e.label)).toEqual(['Pump with controller started by itself'])
+    expect(opened.events.map((e) => e.label)).toEqual(['Pump started by itself'])
     expect(opened.events[0].tS).toBe(0)
     const s = solve(d, opened.state)
     expect(reading(s)).toMatchObject({ running: true, standingBy: false })
@@ -77,7 +77,7 @@ describe('the pump with a controller, in the second sample', () => {
     expect(before.state.controllers.pump.running).toBe(true)
     // And it stops exactly on the delay, whatever the step.
     const after = advanceWithEvents(d, s, 30)
-    expect(after.events.map((e) => e.label)).toEqual(['Pump with controller stopped: no flow'])
+    expect(after.events.map((e) => e.label)).toEqual(['Pump stopped: no flow'])
     expect(after.events[0].tS).toBeCloseTo(closedAt + STOP_DELAY_S, 9)
     expect(after.events[0].state.controllers.pump.running).toBe(false)
     expect(after.state.controllers.pump.running).toBe(false)
@@ -124,7 +124,7 @@ describe('the pump with a controller, in the second sample', () => {
     const s = solve(d, flip(d, cut, { 'tap-kitchen': true }).state)
     expect(reading(s)).toMatchObject({ power: false, running: false, standingBy: false, noWater: false })
     expect((s.parts['tap-kitchen'] as { flowLMin: number }).flowLMin).toBe(0)
-    expect(s.findings.find((f) => f.code === 'autopump-off')?.text).toBe('Pump with controller is switched off.')
+    expect(s.findings.find((f) => f.code === 'autopump-off')?.text).toBe('Pump is switched off.')
     // Switching it off while it runs stops it at once, with nothing to say about it.
     const running = flip(d, flip(d, start(d), { mains: false }).state, { 'tap-kitchen': true }).state
     expect(running.controllers.pump.running).toBe(true)
@@ -140,25 +140,25 @@ describe('the pump with a controller, in the second sample', () => {
     s = flip(d, s, { 'tap-kitchen': true }).state
     expect(s.controllers.pump.running).toBe(true)
     const r = advanceWithEvents(d, s, 120)
-    expect(r.events.map((e) => e.label)).toEqual(['Pump with controller stopped: no water'])
+    expect(r.events.map((e) => e.label)).toEqual(['Pump stopped: no water'])
     expect(r.state.controllers.pump).toMatchObject({ running: false, noWater: true })
     expect(r.state.tankVolumeL.tank).toBe(0)
     const dry = solve(d, r.state)
     expect(reading(dry)).toMatchObject({ running: false, noWater: true, standingBy: false })
-    expect(dry.findings.find((f) => f.code === 'autopump-no-water')?.text).toMatch(/^Pump with controller has stopped: no water reaches it\./)
+    expect(dry.findings.find((f) => f.code === 'autopump-no-water')?.text).toMatch(/^Pump has stopped: no water reaches it\./)
     expect(codes(dry)).not.toContain('pump-running-dry')
     // Time passes and it stays stopped.
     expect(advanceWithEvents(d, r.state, 600).events).toEqual([])
     // Water comes back (the tank is filled): it starts again by itself.
     const back = settle(d, setTankVolume(d, r.state, 'tank', 500))
-    expect(back.events.map((e) => e.label)).toEqual(['Pump with controller started by itself'])
+    expect(back.events.map((e) => e.label)).toEqual(['Pump started by itself'])
     expect(back.state.controllers.pump).toMatchObject({ running: true, noWater: false })
   })
 
   it('starts at once, and sends water back into the street, with both check valves taken out', () => {
     const d = takeOut(takeOut(autoSampleDoc(), 'c-bypass'), 'c-mains')
     const cut = flip(d, start(d), { mains: false })
-    expect(cut.events.map((e) => e.label)).toEqual(['Pump with controller started by itself'])
+    expect(cut.events.map((e) => e.label)).toEqual(['Pump started by itself'])
     expect(cut.events[0].tS).toBe(0)
     const s = solve(d, cut.state)
     expect(reading(s).running).toBe(true)
@@ -170,7 +170,7 @@ describe('the pump with a controller, in the second sample', () => {
   it('with only the bypass check valve taken out, runs on and sends water round into its own tank', () => {
     const d = takeOut(autoSampleDoc(), 'c-bypass')
     const cut = flip(d, start(d), { mains: false })
-    expect(cut.events.map((e) => e.label)).toEqual(['Pump with controller started by itself'])
+    expect(cut.events.map((e) => e.label)).toEqual(['Pump started by itself'])
     const s = solve(d, cut.state)
     expect(reading(s).running).toBe(true)
     expect(codes(s)).toContain('pump-recirculating')
@@ -195,8 +195,8 @@ describe('the pump with a controller, in the second sample', () => {
   it('shows every sort of finding in words that a person can use', () => {
     const d = autoSampleDoc()
     const texts = (s: SimState) => solve(d, s).findings.map((f) => f.text)
-    expect(texts(start(d)).some((t) => t.startsWith('Pump with controller is standing by'))).toBe(true)
-    expect(texts(flip(d, start(d), { pump: false }).state)).toContain('Pump with controller is switched off.')
+    expect(texts(start(d)).some((t) => t.startsWith('Pump is standing by'))).toBe(true)
+    expect(texts(flip(d, start(d), { pump: false }).state)).toContain('Pump is switched off.')
   })
 })
 

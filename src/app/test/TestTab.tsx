@@ -164,7 +164,7 @@ export function TestTab({ doc }: TestTabProps) {
           ))}
         </ul>
         <p className="test-hint muted" data-control-id="test.hint">
-          Click the mains, pump, valves and taps to switch them. Click a tank to set its level.
+          Click the mains, pumps, valves and taps to switch them. A pump with a controller switches between auto and off. Click a tank to set its level.
         </p>
       </div>
       <Findings
@@ -176,6 +176,7 @@ export function TestTab({ doc }: TestTabProps) {
       <Transport run={run} state={state} onChange={() => redraw()} />
       <p className="test-note muted" data-control-id="test.notmodelled">
         Not modelled: air in pipes and priming, pipes draining down, water hammer, hot water. A pipe either has water or it has not.
+        A pump with a controller that has stopped for lack of water starts again by itself as soon as water is back; a real one tries again on a timer or waits for a reset button.
       </p>
     </div>
   )

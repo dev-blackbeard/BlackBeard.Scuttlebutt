@@ -34,7 +34,7 @@ function firstState(doc: ProjectDoc): { state: SimState; events: ControllerEvent
 function noteEvents(timeline: Timeline, events: readonly ControllerEvent[]) {
   for (const e of events) {
     timeline.record(e.state)
-    timeline.mark({ tS: e.tS, label: e.label, partId: e.partId })
+    timeline.mark({ tS: e.tS, label: e.label, partId: e.partId, byItself: true })
   }
 }
 

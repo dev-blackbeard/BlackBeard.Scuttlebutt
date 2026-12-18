@@ -60,7 +60,7 @@ export function settleInstant(
       const c = controllers[ap.partId]
       const part = net.partById.get(ap.partId)!
       const say = (what: string) => {
-        if (events) events.push({ tS: state.tS, label: `${partLabel(part)} ${what}`, partId: ap.partId, state: snapshot() })
+        if (events) events.push({ tS: state.tS, label: `${partLabel(part)} ${what}`, partId: ap.partId, byItself: true, state: snapshot() })
       }
       if (!controlValue(net, state, ap.partId)) {
         // Switched off: the controller rests, with nothing to remember.

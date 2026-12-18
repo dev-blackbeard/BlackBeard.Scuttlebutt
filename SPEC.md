@@ -19,13 +19,13 @@ Pass or fail checks on geyser and shower pressure come later (section 9). The pr
 
 **Password page.** One field. A correct password keeps you signed in for 30 days. The header has a Log out button.
 
-**Projects.** A table of projects: name, description, last changed. Create a project (blank, or a copy of the sample), duplicate, rename, delete. The sample project is there on first visit. It can be edited or deleted, and "Add the sample project" brings back a fresh copy. There are no user accounts: everyone with the password shares the one list.
+**Projects.** A table of projects: name, description, last changed. Create a project (blank, or a copy of the sample), duplicate, rename, delete. The sample projects (section 6) are there on first visit. They can be edited or deleted, and "Add a sample project" brings back a fresh copy of the one the person chooses. There are no user accounts: everyone with the password shares the one list.
 
 **Project.** The project's name, a collapsible tab panel on the left with **Setup** and **Test**, and the open tab filling the rest. Changes save by themselves, with undo and redo.
 
 ### 2.1 Setup tab
 
-- Left: the parts panel. Mains, Tank, Pump, Valve, Check valve, Stopper, Tap, Shower, Garden tap, Geyser. Above it, a two-way pipe size switch: thin or thick.
+- Left: the parts panel. Mains, Tank, Pump, Pump with controller, Valve, Check valve, Stopper, Tap, Shower, Garden tap, Geyser. Above it, a two-way pipe size switch: thin or thick.
 - Middle: the drawing, on a grid, with pan and zoom.
   - Drag a part from the panel onto the drawing.
   - Click a connection point on one part, then a connection point on another: a pipe is drawn between them in the chosen size, with square corners.
@@ -39,7 +39,7 @@ Pass or fail checks on geyser and shower pressure come later (section 9). The pr
 
 ### 2.2 Test tab
 
-- The same drawing. The parts are now controls: mains on or off, pump switch (with an on or off light), valves open or closed, taps open or closed.
+- The same drawing. The parts are now controls: mains on or off, pump switch (with an on or off light), a pump with a controller on auto or off, valves open or closed, taps open or closed.
 - Water is shown moving: pipes animate in the direction of flow, faster for more flow. Three pipe states are told apart: flowing, full but still, no supply.
 - Tanks show their level, litres and percent, and the time to full or empty at the present rate.
 - Each tap, shower and the geyser shows its flow (L/min) and pressure (kPa).
@@ -59,6 +59,7 @@ Pass or fail checks on geyser and shower pressure come later (section 9). The pr
 | Mains | Pressure (400 kPa), on at start (yes) | Click on or off |
 | Tank | Capacity (2500 L), height (1.75 m), level at start (50%), float valve on the inlet (yes) | Level; set empty, half, full |
 | Pump | Shut-off pressure (450 kPa), flow at open outlet (70 L/min), on at start (no) | Switch, with light |
+| Pump with controller | The pump's two settings (450 kPa, 70 L/min), start pressure (150 kPa), stop delay (10 s) | Switch between auto (at the start) and off; the picture and readout say running, standing by, no water or off |
 | Valve | Open at start (yes) | Click open or closed |
 | Check valve | Direction | Shows passing or holding |
 | Stopper | None | None |
@@ -68,6 +69,7 @@ Pass or fail checks on geyser and shower pressure come later (section 9). The pr
 
 - A tank's inlet is at the top: water falls in, so nothing siphons back out through it, and the float valve shuts it when the tank is full. Its outlet is at the bottom, and water can go either way through it.
 - A pump that is off lets nothing through. A bypass is a pipe the person draws.
+- A pump with a controller is one part with an inlet and an outlet, drawn as a pump with a small controller box on top. Its switch is its power. While powered, the controller decides whether the pump runs (section 4). It has a check valve built in: whether running or not, nothing flows backwards through it.
 - The mains switched off is an outage, not a closed valve: the street pipe has no pressure, gives no water, and takes water back if nothing stops it. Shutting the supply off by hand is done with a Valve.
 - Units are metric throughout: metres, litres, L/min, kPa.
 
@@ -79,8 +81,10 @@ All defaults are in `src/shared/config.ts`. The data model is in `src/shared/mod
 - Each instant it solves the whole network at once. The mains and each tank's water surface set the pressure. Every pipe loses pressure with flow according to its bore and length. A tap lets out more water the more pressure is behind it. A check valve passes one way only. The pump adds pressure that falls away as flow rises.
 - Then it moves time on by a small step and updates the tank volumes from the flows. Speeding up is more steps, never bigger careless ones: 600x gives the same answer as 1x.
 - Height counts everywhere. A tap above the tank's water level gets nothing by gravity. A lower tank fills from a higher one without a pump.
+- **Shut-in water keeps its pressure.** Water with no supply and no way out (every route from it ends at a closed valve, a stopper, a closed outlet, a check valve facing it, a pump that is not running, or a full tank's shut float valve) stays where it is, at the pressure it last had while it was supplied. Its pipes are drawn as still water and nothing says it has no supply. If it was never supplied its pressure is unknown. Water with a way out (an open tap, a float valve that is open, a mains that is off, an empty tank's outlet) has run away: no pressure, as before. Where two bodies of shut-in water at different pressures are joined and stay shut in, the higher pressure is used. The pressure is remembered in the simulation state, so the scrubber carries it.
+- **The pump controller.** It reads the pressure at its pump's outlet (the held pressure, if that water is shut in). It starts the pump at once when that is below the start pressure and water reaches the inlet. It keeps it running while the flow through it is at least 1 L/min; when the flow has stayed below that for the stop delay, it stops the pump, and the time steps land exactly on that moment. With no water at the inlet it stops the pump and says so. A simplification: it starts again by itself as soon as water is back (a real one retries on a timer or needs a reset button). A pump that cannot raise the pressure above its start pressure starts again every time it stops, at the rhythm of the stop delay, and the app says why. The controller's state (running, how long the flow has been low, stopped for lack of water) is in the simulation state. What it starts or stops by itself is marked on the timeline apart from what a person did.
 - Handled: closed valves, sections cut off from any supply, a tank running empty, the float valve closing, a tank with no float valve overflowing, a pump running with no water behind it.
-- Not modelled in version 1, and said so in the app: air in pipes and priming, pipes draining down, water hammer, hot water. A pipe is either supplied or not.
+- Not modelled in version 1, and said so in the app: air in pipes and priming, pipes draining down, water hammer, hot water, and a controller that has stopped for lack of water waiting for a timer or a reset button before it tries again. A pipe is either supplied or not.
 - How it is checked: hand-worked cases, a test that water is never created or lost, and the same networks run through EPANET (the standard open water-network program) with the answers compared.
 
 ## 5. Data and API
@@ -89,9 +93,11 @@ All defaults are in `src/shared/config.ts`. The data model is in `src/shared/mod
 - The API is listed in `src/shared/api.ts`. Every path is behind the site password. A save carries the version it was based on, so two open tabs cannot silently overwrite each other.
 - The simulation runs in the browser. The Worker stores projects and serves the site.
 
-## 6. The sample project: "House with tank and pump"
+## 6. The sample projects
 
-Defined in `src/shared/sample.ts`.
+Defined in `src/shared/sample.ts`, as a list with a key for each. A database remembers which were added (`migrations/0003_samples_added.sql`), so each is added once and never again by itself.
+
+### 6.1 "House with tank and pump"
 
 Mains comes in through a stop valve and a check valve, then splits:
 
@@ -101,6 +107,10 @@ Mains comes in through a stop valve and a check valve, then splits:
 The tank outlet feeds the pump through a valve; the pump delivers through a third check valve into the house line. The house line feeds the geyser (then a shower and a hot tap) and a cold kitchen tap. Below the tank outlet a garden tap drains the tank by gravity, and a valved line runs down to a second tank at a lower level, whose outlet ends in a stopper. Main runs are thick pipe; drops to taps are thin.
 
 Things to try: mains on (the tank fills, the house runs on the mains); mains off and pump on (the house runs on the tank); take out the bypass check valve and watch the pump send water round into its own tank; take out the mains check valve as well and watch the pump push water back into the street (with only one of the two gone, the other still protects the street); drain to the garden; transfer to the lower tank.
+
+### 6.2 "House with automatic pump"
+
+The first sample's house with its pump replaced by a pump with a controller, and the pump's own check valve left out (the controller has one built in). The mains check valve and the bypass check valve stay. Things to try: with the mains on the pump stands by; with the mains cut and every tap closed it still stands by, because the bypass check valve holds the pressure in; opening a tap starts it at once, closing the tap stops it about 10 s later and leaves the house holding the pump's pressure; with both check valves deleted the pump starts the moment the mains goes and water runs back into the street; with only the bypass check valve deleted it starts at once and keeps running, sending water round into its own tank (with the tank full, its float valve is shut, the water has no way out, and the pump stays off).
 
 ## 7. Look
 
@@ -125,7 +135,7 @@ The main story passes in a real browser on the deployed site:
 ## 9. Later, not version 1
 
 - Pass or fail checks: geyser rated pressure, minimum working pressure for showers and taps, whether the pump can carry the load.
-- A pressure-reducing valve, and a pump with an automatic pressure controller.
+- A pressure-reducing valve.
 - Hot and cold as separate circuits.
 - Air, priming and drain-down.
 - Parts list, export, user accounts.
