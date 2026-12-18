@@ -20,6 +20,8 @@ export interface PartVisual {
   controller?: 'running' | 'standby' | 'failed' | 'off'
   /** Toilet: the cistern is refilling after a flush. */
   filling?: boolean
+  /** Bladder tank: the share of the vessel that is water, 0 to 100. */
+  waterPct?: number
 }
 
 const arrowHead = (x: number, y: number, dx: number): string => `M${x - dx * 0.22},${y + 0.16} L${x},${y} L${x - dx * 0.22},${y - 0.16}`
@@ -223,6 +225,27 @@ function GeyserSymbol() {
   )
 }
 
+/** A vessel on a short stub: water at the bottom, the air cushion above it. */
+function BladderTankSymbol({ visual }: { visual: PartVisual }) {
+  const bottom = 0.45
+  const height = 2.5
+  const w = 0.9
+  const fillH = (Math.max(0, Math.min(100, visual.waterPct ?? 0)) / 100) * height
+  const clip = 'dg-vessel-clip'
+  return (
+    <g>
+      <clipPath id={clip}>
+        <rect x={-w} y={bottom} width={2 * w} height={height} rx={0.5} />
+      </clipPath>
+      {fillH > 0 && <rect x={-w} y={bottom} width={2 * w} height={fillH} className="dg-tank-water" clipPath={`url(#${clip})`} />}
+      {fillH > 0 && fillH < height && <path d={`M${-w},${bottom + fillH} H${w}`} className="dg-surface" clipPath={`url(#${clip})`} />}
+      <rect x={-w} y={bottom} width={2 * w} height={height} rx={0.5} className="dg-body" fill="none" />
+      <path d={`M0,0 V${bottom}`} />
+      <path d={`M${-w + 0.35},${bottom} v-0.3 M${w - 0.35},${bottom} v-0.3`} className="dg-thin" />
+    </g>
+  )
+}
+
 /** The drawing of a part, about its anchor. */
 export function PartSymbol({ part, gridM, visual = {} }: { part: Part; gridM: number; visual?: PartVisual }): ReactNode {
   switch (part.type) {
@@ -250,6 +273,8 @@ export function PartSymbol({ part, gridM, visual = {} }: { part: Part; gridM: nu
       return <ShowerSymbol visual={visual} />
     case 'toilet':
       return <ToiletSymbol visual={visual} />
+    case 'bladderTank':
+      return <BladderTankSymbol visual={visual} />
     case 'house':
       return <HouseSymbol part={part} gridM={gridM} />
     case 'geyser':

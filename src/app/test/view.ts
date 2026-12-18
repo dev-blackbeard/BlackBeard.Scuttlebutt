@@ -7,7 +7,7 @@ import { durationWords, flowWords } from '../../shared/sim/words'
 import type { Finding, FindingCode, SimState, Solution } from '../../shared/sim/types'
 
 /** The findings that are drawn on the drawing as warnings. The rest are only in the strip. */
-export const DRAWN_WARNINGS: readonly FindingCode[] = ['mains-backflow', 'pump-recirculating', 'pump-running-dry', 'autopump-failed', 'autopump-weak', 'autopump-cycling', 'tank-overflowing']
+export const DRAWN_WARNINGS: readonly FindingCode[] = ['mains-backflow', 'pump-recirculating', 'pump-running-dry', 'autopump-failed', 'autopump-weak', 'autopump-cycling', 'tank-overflowing', 'vessel-over-rated', 'vessel-precharge-high', 'vessel-draining']
 
 export interface TestView {
   pipeStates: Record<string, PipeVisual>
@@ -80,6 +80,15 @@ export function buildView(doc: ProjectDoc, solution: Solution, state: SimState, 
           if (r.pressureKPa !== null) lines.push(kPa(r.pressureKPa))
           readouts[part.id] = { lines, tone: r.flowLMin < still ? 'warning' : 'normal' }
         } else if (r.pressureKPa !== null) readouts[part.id] = { lines: [kPa(r.pressureKPa)] }
+        break
+      }
+      case 'bladderTank': {
+        partStates[part.id] = { waterPct: r.levelPct }
+        const lines = [`${(Math.round(r.waterL * 10) / 10).toString()} L held`]
+        if (r.pressureKPa !== null) lines.push(kPa(r.pressureKPa))
+        if (r.flowLMin >= still) lines.push(`filling ${flowWords(r.flowLMin)}`)
+        else if (r.flowLMin <= -still) lines.push(`giving ${flowWords(-r.flowLMin)}`)
+        readouts[part.id] = { lines, tone: r.pressureKPa !== null && r.pressureKPa > r.ratedKPa ? 'warning' : 'normal' }
         break
       }
       case 'house':

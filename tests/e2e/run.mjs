@@ -264,6 +264,7 @@ async function main() {
     await id('setup.undo').waitFor()
     const canvas = await id('diagram').boundingBox()
     const drag = async (type, fx, fy) => {
+      await id(`setup.part.${type}`).scrollIntoViewIfNeeded()
       const from = await id(`setup.part.${type}`).boundingBox()
       await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
       await page.mouse.down()
@@ -477,6 +478,45 @@ async function main() {
     check((await flushMarks()) === 1, 'Nothing more should be marked when it is full')
     await id('test.speed.1').click()
     await page.screenshot({ path: join(dir, 'step9-full.png') })
+  })
+
+  // ---- 10: a bladder tank ----------------------------------------------------------------------
+  await step('10. A bladder tank: drop one, join it to a mains, see it charge', async () => {
+    await page.goto(base)
+    await id('projects.create').click()
+    await id('projects.create.name').fill('E2E bladder')
+    await id('projects.create.from-blank').check()
+    await id('projects.create.submit').click()
+    await id('setup.undo').waitFor()
+    const canvas = await id('diagram').boundingBox()
+    const drag = async (type, fx, fy) => {
+      await id(`setup.part.${type}`).scrollIntoViewIfNeeded()
+      const from = await id(`setup.part.${type}`).boundingBox()
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(canvas.x + canvas.width * fx, canvas.y + canvas.height * fy, { steps: 8 })
+      await page.mouse.up()
+      await settle(200)
+    }
+    await drag('mains', 0.2, 0.6)
+    await drag('bladderTank', 0.6, 0.6)
+    const tankId = await page.locator('.dg-part-bladderTank [data-control-id^="diagram.part."]').getAttribute('data-id')
+    const mainsId = await page.locator('.dg-part-mains [data-control-id^="diagram.part."]').getAttribute('data-id')
+    check(((await id('setup.settings.part').textContent()) ?? '').includes('Bladder tank'), 'The new bladder tank should be selected')
+    for (const label of ['Size', 'Air pre-charge', 'Rated pressure']) {
+      check(((await id('setup.settings.part').textContent()) ?? '').includes(label), `The bladder tank settings should have "${label}"`)
+    }
+    await id(`diagram.port.${mainsId}.out`).click()
+    await id(`diagram.port.${tankId}.port`).click()
+    await settle(300)
+    await page.screenshot({ path: join(dir, 'step10-setup.png') })
+
+    await goTo('test')
+    check(await reads(tankId, 'L held'), `The bladder tank should read how much water it holds (reads: ${await reading(tankId)})`)
+    check(await reads(tankId, 'kPa'), `The bladder tank should read its pressure (reads: ${await reading(tankId)})`)
+    const before = await page.locator('.dg-part-bladderTank .dg-clickable').count()
+    check(before === 0, 'The bladder tank should not be clickable in the Test tab')
+    await page.screenshot({ path: join(dir, 'step10-test.png') })
   })
 
   check(problems.length === 0, 'The page raised errors: ' + problems.join(' | '))
