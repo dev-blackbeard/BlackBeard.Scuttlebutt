@@ -15,6 +15,10 @@
 // its ordinary direction: out of the mains, into a tank, through a pump or check valve from `in`
 // to `out`, through a valve from `a` to `b`, out of a tap, through a geyser from `in` to `out`.
 // Pressures are gauge pressures in kPa: 0 is open air.
+//
+// The mains switched off is an outage, not a closed valve: the street pipe has no pressure, gives
+// no water, and takes water back if nothing stops it. That backflow is what a check valve on the
+// mains is for, and the engine reports it. A closed valve is the Valve part.
 import type { ProjectDoc } from '../model'
 
 /** Everything that changes while a test runs. Small on purpose: it is what the scrubber stores. */

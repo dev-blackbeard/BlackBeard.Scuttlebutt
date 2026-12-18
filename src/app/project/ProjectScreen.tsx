@@ -1,8 +1,10 @@
 // A project: its name, the tab panel on the left, and the open tab.
 //
-// For now the document is the sample, held in memory and lost on reload. The projects work
-// replaces `useProject` with loading, saving, undo and redo; the tabs do not change.
+// For now the document is held in memory and lost on reload: /project/blank starts empty and any
+// other id opens the sample. The projects work replaces `useProject` with loading, saving, undo
+// and redo; the tabs do not change.
 import { useState } from 'react'
+import { blankDoc } from '../../shared/model'
 import { SAMPLE_NAME, sampleDoc } from '../../shared/sample'
 import { navigate, projectPath, type ProjectTab } from '../core'
 import { ProjectNav, type ProjectNavTab } from '../ProjectNav'
@@ -14,9 +16,10 @@ const TABS: ProjectNavTab[] = [
   { id: 'test', label: 'Test' },
 ]
 
-function useProject(_projectId: string) {
-  const [doc, setDoc] = useState(sampleDoc)
-  return { name: SAMPLE_NAME, doc, onChange: setDoc, undo: () => {}, redo: () => {}, canUndo: false, canRedo: false }
+function useProject(projectId: string) {
+  const blank = projectId === 'blank'
+  const [doc, setDoc] = useState(blank ? blankDoc : sampleDoc)
+  return { name: blank ? 'Blank project' : SAMPLE_NAME, doc, onChange: setDoc, undo: () => {}, redo: () => {}, canUndo: false, canRedo: false }
 }
 
 export function ProjectScreen({ projectId, tab }: { projectId: string; tab: ProjectTab }) {

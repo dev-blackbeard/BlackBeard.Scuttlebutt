@@ -68,6 +68,7 @@ Pass or fail checks on geyser and shower pressure come later (section 9). The pr
 
 - A tank's inlet is at the top: water falls in, so nothing siphons back out through it, and the float valve shuts it when the tank is full. Its outlet is at the bottom, and water can go either way through it.
 - A pump that is off lets nothing through. A bypass is a pipe the person draws.
+- The mains switched off is an outage, not a closed valve: the street pipe has no pressure, gives no water, and takes water back if nothing stops it. Shutting the supply off by hand is done with a Valve.
 - Units are metric throughout: metres, litres, L/min, kPa.
 
 All defaults are in `src/shared/config.ts`. The data model is in `src/shared/model.ts` and `src/shared/parts.ts`.

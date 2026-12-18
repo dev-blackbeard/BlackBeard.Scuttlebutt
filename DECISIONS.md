@@ -37,3 +37,7 @@ Two pipes on one point are joined there. The engine treats every connection poin
 ## 9. A tank fills from the top and feeds from the bottom
 
 The inlet discharges into open air above the water, so nothing can siphon back through it and the float valve can shut it. The outlet sees the weight of the water above it and lets water pass either way: that is how a lower tank fills from a higher one, and how a tank with no check valve on its outlet gets filled backwards by the mains.
+
+## 10. The mains switched off is an outage, not a closed valve
+
+When the supply fails, the street pipe is not sealed: it is empty and at no pressure, and a house with a pump and no check valve will push its stored water back into it. That is the case a backup system has to survive, so "mains off" in the Test tab means exactly that. Closing the supply by hand is a Valve on the drawing.
