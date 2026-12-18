@@ -1,8 +1,11 @@
 // A project: its name and save status, the tab panel on the left, and the open tab. The document
 // lives in useProject; the tabs only show it and ask for changes.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { CONFIG } from '../../shared/config'
 import { navigate, projectPath, type ProjectTab } from '../core'
+import { useHeaderSlot } from '../layout/headerSlot'
+import { useLayout } from '../layout/useLayout'
 import { ProjectNav, type ProjectNavTab } from '../ProjectNav'
 import { SetupTab } from '../setup/SetupTab'
 import { TestTab } from '../test/TestTab'
@@ -69,6 +72,10 @@ function NameEditor({ name, onRename }: { name: string; onRename: (name: string)
 export function ProjectScreen({ projectId, tab }: { projectId: string; tab: ProjectTab }) {
   const project = useProject(projectId)
   const { undo, redo } = project
+  const slot = useHeaderSlot()
+  const layout = useLayout()
+  // The project's own part of the one top bar.
+  const inBar = (content: ReactNode) => (slot ? createPortal(content, slot) : null)
 
   // Undo and redo from the keyboard, unless the person is typing in a field.
   useEffect(() => {
@@ -89,16 +96,26 @@ export function ProjectScreen({ projectId, tab }: { projectId: string; tab: Proj
     return () => window.removeEventListener('keydown', onKey)
   }, [tab, undo, redo])
 
-  const back = (
-    <button type="button" className="link" data-control-id="project.back" onClick={() => navigate('/')}>
-      Projects
+  const back = layout.compact ? (
+    <button type="button" className="icon project-back" aria-label="Projects" data-control-id="project.back" onClick={() => navigate('/')}>
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M15 5l-7 7 7 7" />
+      </svg>
     </button>
+  ) : (
+    <>
+      <span className="header-sep" aria-hidden="true">|</span>
+      <button type="button" className="link" data-control-id="project.back" onClick={() => navigate('/')}>
+        Projects
+      </button>
+      <span className="header-sep" aria-hidden="true">›</span>
+    </>
   )
 
   if (project.load.kind !== 'ready' || !project.doc) {
     return (
       <div className="project" data-control-id="project">
-        <div className="project-header">{back}</div>
+        {inBar(back)}
         <div className="project-message" data-control-id={`project.${project.load.kind}`}>
           {project.load.kind === 'loading' && <p className="muted">Loading the project...</p>}
           {project.load.kind === 'notfound' && (
@@ -129,7 +146,8 @@ export function ProjectScreen({ projectId, tab }: { projectId: string; tab: Proj
   const status = project.status
   return (
     <div className="project" data-control-id="project">
-      <div className="project-header">
+      {inBar(
+        <>
         {back}
         <NameEditor name={project.name} onRename={project.rename} />
         <span className={'save-status save-' + status} role="status" data-control-id="project.save-status" data-status={status}>
@@ -143,7 +161,8 @@ export function ProjectScreen({ projectId, tab }: { projectId: string; tab: Proj
             Try again
           </button>
         )}
-      </div>
+        </>,
+      )}
       {status === 'conflict' && (
         <div className="conflict-box" role="alert" data-control-id="project.conflict">
           <span>Someone else changed this project, so your latest changes were not saved. Nothing has been overwritten.</span>
@@ -153,7 +172,7 @@ export function ProjectScreen({ projectId, tab }: { projectId: string; tab: Proj
         </div>
       )}
       <div className="project-body">
-        <ProjectNav tabs={TABS} active={tab} onSelect={(next) => navigate(projectPath(projectId, next))} />
+        {!layout.compact && <ProjectNav tabs={TABS} active={tab} defaultCollapsed={layout.widthClass !== 'large'} onSelect={(next) => navigate(projectPath(projectId, next))} />}
         <section className="tab-panel" data-control-id={`project.panel.${tab}`}>
           {tab === 'setup' ? (
             <SetupTab doc={project.doc} onChange={project.onChange} undo={project.undo} redo={project.redo} canUndo={project.canUndo} canRedo={project.canRedo} />

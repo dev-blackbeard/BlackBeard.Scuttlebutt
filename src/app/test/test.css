@@ -1,43 +1,75 @@
-/* The Test tab: the drawing, the findings strip and the transport bar. */
+/* The Test tab: the drawing in a fixed slot, the findings beside or over it, the transport bar under it.
+   The drawing's box depends only on the window and on a panel the person opens or shuts: never on
+   what the simulation is doing. */
 .test { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--panel); }
-.test-stage { flex: 1; min-height: 0; position: relative; }
+.test-main { flex: 1; min-height: 0; display: flex; }
+.test-stage { flex: 1; min-width: 0; min-height: 0; position: relative; overflow: hidden; }
 .test-stage > .dg-wrap, .test-stage > div:first-child { height: 100%; }
 .test-empty { padding: 24px; max-width: 520px; }
-.test-hint { position: absolute; left: var(--s3); bottom: var(--s2); margin: 0; font-size: 12px; pointer-events: none; }
-.test-looking { position: absolute; top: var(--s2); left: 50%; transform: translateX(-50%); background: var(--control); border: 1px solid var(--line); border-left: 4px solid var(--warning); padding: var(--s1) var(--s3); border-radius: var(--radius-button); font-weight: 600; pointer-events: none; }
+.test-looking { position: absolute; top: var(--s2); left: 50%; transform: translateX(-50%); background: var(--control); border: 1px solid var(--line); border-left: 4px solid var(--warning); padding: var(--s1) var(--s3); border-radius: var(--radius-button); font-weight: 600; pointer-events: none; max-width: calc(100% - 2 * var(--s2)); }
+.is-compact .test-looking { top: auto; bottom: calc(var(--sheet-peek) + var(--s2)); font-size: 13px; }
 
 /* parts that can be clicked glow a little when the pointer is over them */
 .test-stage .dg-clickable:hover { filter: drop-shadow(0 0 4px var(--text)); }
 
-/* tank level menu */
-.test-menu-backdrop { position: absolute; inset: 0; z-index: 10; }
-.test-menu { position: absolute; z-index: 11; display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-button); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6); }
-.test-menu-title { font-family: var(--font-heading); font-weight: 600; color: var(--text-2); }
+/* tank level menu: beside the click on a wide screen, a sheet at the foot on a phone */
+.test-menu-backdrop { position: absolute; inset: 0; z-index: 30; }
+.test-menu { position: absolute; z-index: 31; display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-button); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6); }
+.test-menu.is-sheet { left: var(--s2); right: var(--s2); bottom: var(--s2); top: auto; max-width: 420px; margin: 0 auto; padding: var(--s3); }
+.test-menu-title { font-family: var(--font-heading); font-weight: 600; color: var(--text-2); font-size: 16px; }
 
 /* findings */
-.test-findings { flex: none; max-height: 22%; min-height: 36px; overflow-y: auto; padding: var(--s2) var(--s3); border-top: 1px solid var(--line); background: var(--panel); }
-.test-findings ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); }
+.test-findings ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s1); }
 .test-findings-none { margin: 0; }
-.app .test-finding { display: inline-flex; align-items: center; gap: var(--s1); text-align: left; background: var(--control); border-color: var(--line); padding: 2px var(--s2); font-weight: 400; }
+.app .test-finding { display: flex; align-items: flex-start; gap: var(--s2); width: 100%; text-align: left; background: var(--control); border-color: var(--line); padding: var(--s1) var(--s2); font-weight: 400; line-height: 1.35; }
 .app .test-finding-warning { border-color: var(--warning); color: var(--text); }
 .app .test-finding.pinned { box-shadow: 0 0 0 2px var(--text); }
-.test-finding-mark { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: var(--warning); color: var(--page); font-weight: 700; font-size: 12px; flex: none; }
-.test-holding { margin-top: var(--s1); color: var(--text-3); }
-.test-holding summary { cursor: pointer; font-size: 13px; }
+.test-finding-mark { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; background: var(--warning); color: var(--page); font-weight: 700; font-size: 12px; flex: none; }
+.test-holding { margin-top: var(--s2); color: var(--text-3); }
+.test-holding summary { cursor: pointer; font-size: 13px; padding: var(--s1) 0; }
 .test-holding ul { margin-top: var(--s1); }
 
-/* transport */
-.test-transport { flex: none; display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); border-top: 1px solid var(--line); background: var(--panel); }
+/* transport: one fixed height */
+.test-transport { flex: none; height: var(--transport-h); display: flex; align-items: center; gap: var(--s3); padding: 0 var(--s3); border-top: 1px solid var(--line); background: var(--panel); }
 .test-play { min-width: 76px; }
 .test-speeds { display: flex; gap: var(--s1); }
 .test-clock { font-family: var(--font-figures); font-size: 18px; min-width: 76px; text-align: center; }
-.test-timeline { position: relative; flex: 1; min-width: 160px; height: 28px; display: flex; align-items: center; }
-.app .test-scrubber { width: 100%; margin: 0; padding: 0; background: transparent; border: none; accent-color: var(--text); position: relative; z-index: 1; }
-.test-marks { position: absolute; left: 8px; right: 8px; top: 0; bottom: 0; pointer-events: none; }
-.test-mark { position: absolute; top: 2px; bottom: 2px; width: 6px; margin-left: -3px; background: var(--warning); border-radius: 2px; pointer-events: auto; z-index: 2; opacity: 0.9; }
+.test-timeline { --thumb: 16px; position: relative; flex: 1; min-width: 120px; height: var(--target); display: flex; align-items: center; }
+.app .test-scrubber { width: 100%; height: 100%; margin: 0; padding: 0; background: transparent; border: none; position: relative; z-index: 1; appearance: none; -webkit-appearance: none; touch-action: pan-y; min-height: 0; }
+.test-scrubber::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--line); }
+.test-scrubber::-moz-range-track { height: 6px; border-radius: 3px; background: var(--line); }
+.test-scrubber::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb); height: var(--thumb); margin-top: calc((6px - var(--thumb)) / 2); border-radius: 50%; background: var(--text); border: 2px solid var(--page); }
+.test-scrubber::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border-radius: 50%; background: var(--text); border: 2px solid var(--page); }
+.test-marks { position: absolute; left: calc(var(--thumb) / 2); right: calc(var(--thumb) / 2); top: 0; bottom: 0; pointer-events: none; }
+.test-mark { position: absolute; top: 25%; bottom: 25%; width: 6px; margin-left: -3px; background: var(--warning); border-radius: 2px; pointer-events: auto; z-index: 2; opacity: 0.9; }
 .test-mark-itself { background: var(--water); }
 .test-mark:hover { opacity: 1; box-shadow: 0 0 0 2px var(--text); }
-.test-note { flex: none; margin: 0; padding: 0 var(--s3) var(--s2); font-size: 12px; }
 
 /* Readings as text: out of sight, but there for a screen reader. */
 .test-readings { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---- phone ---- */
+.test-transport.is-compact { --thumb: 28px; height: auto; flex-direction: column; align-items: stretch; gap: 0; padding: var(--s1) var(--s2) var(--s1); }
+.test-transport-row { display: flex; align-items: center; gap: var(--s2); }
+.test-transport.is-compact .test-timeline { flex: none; min-width: 0; width: 100%; }
+.app .test-play-icon { min-width: var(--target-touch); padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.app .test-speed-select { width: 84px; padding: 0 var(--s2); }
+.test-transport.is-compact .test-clock { min-width: 0; padding: 0 var(--s1); }
+
+/* the findings sheet: it overlays the drawing and never resizes it */
+.test-sheet { position: absolute; z-index: 20; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.45); border-radius: 12px 12px 0 0; }
+.test-sheet.is-open { height: min(var(--sheet-open), calc(100% - var(--sheet-peek))); }
+.app .test-sheet-handle { position: relative; flex: none; display: flex; align-items: center; gap: var(--s2); width: 100%; height: var(--sheet-peek); min-height: var(--sheet-peek); padding: 0 var(--s3) 0 var(--s2); background: transparent; border: none; border-radius: 12px 12px 0 0; text-align: left; touch-action: none; }
+.test-sheet-grip { position: absolute; top: 4px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--text-3); }
+.test-sheet-line { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.test-sheet-chevron { flex: none; color: var(--text-2); }
+.test-sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--s1) var(--s2) var(--s3); touch-action: pan-y; }
+.app.is-compact .test-finding { min-height: var(--target-touch); font-size: 14px; }
+/* on its side there is no height to spare: a sheet from the right */
+.test-sheet.is-side { left: auto; top: 0; bottom: 0; width: var(--sheet-peek); border-radius: 0; border-top: none; border-left: 1px solid var(--line); box-shadow: -4px 0 16px rgba(0, 0, 0, 0.45); }
+.test-sheet.is-side.is-open { width: min(var(--side-sheet-w), 60%); height: auto; }
+.test-sheet.is-side .test-sheet-handle { width: 100%; height: var(--sheet-peek); border-radius: 0; flex-wrap: nowrap; }
+.test-sheet.is-side:not(.is-open) .test-sheet-line, .test-sheet.is-side:not(.is-open) .test-sheet-grip { display: none; }
+.test-sheet.is-side:not(.is-open) .test-sheet-handle { flex-direction: column; justify-content: flex-start; height: auto; padding: var(--s2) 0; gap: var(--s2); min-height: var(--sheet-peek); }
+.test-sheet.is-side:not(.is-open) .badges { flex-direction: column; }
+.test-sheet.is-side:not(.is-open) { bottom: auto; border-radius: 0 0 0 12px; }

@@ -41,6 +41,39 @@ export const CONFIG = {
     cacheSeconds: 86_400,
   },
 
+  /** Screen layout. Window classes follow Material Design 3 / Android window size classes (read at
+   *  developer.android.com, "Use window size classes"). Sizes are CSS pixels. */
+  layout: {
+    /** Compact width is below this many px (600). */
+    compactWidthBelowPx: 600,
+    /** Compact height is below this many px (480); with a touch screen it also means a phone on its side. */
+    compactHeightBelowPx: 480,
+    /** Expanded width starts here (840). */
+    expandedFromPx: 840,
+    /** Large width starts here (1200); the side panels open and the tab names show by default from here. Below it they start shut, and the person's choice is remembered. */
+    largeFromPx: 1200,
+    /** Smallest touch target anywhere (WCAG 2.2 SC 2.5.8, level AA). */
+    targetMinPx: 24,
+    /** Touch target on a phone: the stricter of Apple's 44 and Material's 48. */
+    targetTouchPx: 48,
+    /** Top bar height, and the Test tab's transport bar height on wide screens. */
+    barHeightPx: 44,
+    transportHeightPx: 56,
+    /** Side panel widths: open, and collapsed to a rail. */
+    sidePanelWidthPx: 300,
+    sidePanelRailPx: 44,
+    partsPanelWidthPx: 248,
+    /** Phone findings sheet: the one-line height, how much of the screen it takes when open (dvh),
+     *  and the side sheet width in landscape. */
+    sheetPeekPx: 48,
+    sheetOpenDvh: 50,
+    sideSheetWidthPx: 320,
+    /** A drag on the sheet's handle this long (px) opens or closes it. A tap does the same. */
+    sheetDragPx: 24,
+    /** Where each panel's open or closed state is kept on the device (the panel's name follows). */
+    storagePrefix: 'scuttlebutt.panel.',
+  },
+
   /** Limits the API enforces on what it stores. */
   limits: {
     nameMax: 80,
@@ -78,6 +111,9 @@ export const CONFIG = {
     zoomPerNotch: 1.18,
     /** Empty space left around the drawing by "fit", in grid squares. */
     fitMarginSquares: 4,
+    /** Room "fit" also leaves in pixels, because names and readouts keep their size on the screen and
+     *  sit beside their parts: the right side has the most (readouts sit to the right of a part). */
+    fitPadPx: { left: 24, right: 120, top: 24, bottom: 40 },
     /** Line widths, in grid squares. A thick pipe must look clearly thicker than a thin one. */
     pipeWidthSquares: { thin: 0.14, thick: 0.32 },
     partStrokeSquares: 0.075,
@@ -88,6 +124,8 @@ export const CONFIG = {
     pipePickPx: 9,
     /** A press that moves less than this is a click, not a drag, in pixels. */
     dragStartPx: 4,
+    /** The same, for a finger (Android's touch slop is 8 dp). */
+    touchSlopPx: 8,
     /** Text on the drawing, in pixels on the screen. It does not shrink when zoomed out. */
     labelFontPx: 12,
     /** A name stands this far from the side of its part, and this far clear of a pipe, in squares. */

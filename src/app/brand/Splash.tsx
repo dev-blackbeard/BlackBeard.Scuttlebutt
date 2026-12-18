@@ -11,16 +11,17 @@ import { BrandMark } from './BrandMark'
 import { planSplash, readSplashFacts, rememberSplashSeen, type SplashPlan } from './splash'
 import './splash.css'
 
-// The stage the picture is drawn on. It scales to fit the window.
-const STAGE = { width: 1280, height: 720 }
-const MARK = { height: 520, top: 34 }
-const WORD = { baseline: 530, size: 150 }
-const PIPE = { y: 580, left: 226, right: 1054 }
+// The stage the picture is drawn on. It scales to fit the window. A window taller than it is wide
+// gets a tall stage, so the picture fills the width and the name and tagline stay readable.
+const WIDE = { stage: { width: 1280, height: 720 }, mark: { height: 520, top: 34 }, word: { baseline: 530, size: 150 }, pipe: { y: 580, left: 226, right: 1054 }, tagline: 24 }
+const TALL = { stage: { width: 720, height: 1280 }, mark: { height: 374, top: 320 }, word: { baseline: 677, size: 108 }, pipe: { y: 715, left: 62, right: 658 }, tagline: 30 }
 
 type Phase = 'waiting' | 'showing' | 'leaving' | 'gone'
 
 export function Splash() {
   const [plan] = useState<SplashPlan>(() => planSplash(readSplashFacts()))
+  const [spec] = useState(() => (window.innerHeight > window.innerWidth ? TALL : WIDE))
+  const { stage: STAGE, mark: MARK, word: WORD, pipe: PIPE } = spec
   const [phase, setPhase] = useState<Phase>(plan.show ? 'waiting' : 'gone')
 
   // Start once the heading font is in, so the name does not jump from one typeface to another.
@@ -90,7 +91,7 @@ export function Splash() {
         </text>
         <line className="splash-pipe" x1={PIPE.left} y1={PIPE.y} x2={PIPE.right} y2={PIPE.y} />
         <line className="splash-water" x1={PIPE.left} y1={PIPE.y} x2={PIPE.right} y2={PIPE.y} pathLength={1} />
-        <text className="splash-tagline" x={STAGE.width / 2} y={PIPE.y + 44} textAnchor="middle">
+        <text className="splash-tagline" x={STAGE.width / 2} y={PIPE.y + 44} textAnchor="middle" fontSize={spec.tagline}>
           {CONFIG.splash.tagline}
         </text>
       </svg>

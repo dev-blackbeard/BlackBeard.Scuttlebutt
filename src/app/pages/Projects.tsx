@@ -5,7 +5,8 @@ import { CONFIG } from '../../shared/config'
 import type { ProjectSummary } from '../../shared/model'
 import { SAMPLES, sampleByKey, type Sample } from '../../shared/sample'
 import { api, ApiError } from '../api'
-import { navigate, projectPath } from '../core'
+import { navigate, projectPath, type ProjectTab } from '../core'
+import { useLayout } from '../layout/useLayout'
 import { Modal } from '../ui'
 import './projects.css'
 
@@ -221,6 +222,8 @@ function DeleteDialog({ project, onClose, onDone }: { project: ProjectSummary; o
 }
 
 export function Projects() {
+  // A phone opens a project on Test: watching and driving the test is what it is for.
+  const landOn: ProjectTab = useLayout().compact ? 'test' : 'setup'
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null)
   const [error, setError] = useState('')
   const [dialog, setDialog] = useState<Dialog | null>(null)
@@ -302,15 +305,15 @@ export function Projects() {
           </thead>
           <tbody>
             {projects.map((p) => (
-              <tr key={p.id} data-control-id={`projects.row.${p.id}`} onClick={() => navigate(projectPath(p.id))}>
+              <tr key={p.id} data-control-id={`projects.row.${p.id}`} onClick={() => navigate(projectPath(p.id, landOn))}>
                 <td className="project-cell-name">
                   <a
-                    href={projectPath(p.id)}
+                    href={projectPath(p.id, landOn)}
                     data-control-id={`projects.open.${p.id}`}
                     onClick={(e) => {
                       e.preventDefault()
                       e.stopPropagation()
-                      navigate(projectPath(p.id))
+                      navigate(projectPath(p.id, landOn))
                     }}
                   >
                     {p.name}
@@ -335,7 +338,7 @@ export function Projects() {
           </tbody>
         </table>
       )}
-      {dialog?.kind === 'create' && <CreateDialog onClose={() => setDialog(null)} onDone={(p) => navigate(projectPath(p.id))} />}
+      {dialog?.kind === 'create' && <CreateDialog onClose={() => setDialog(null)} onDone={(p) => navigate(projectPath(p.id, landOn))} />}
       {dialog?.kind === 'sample' && missingSamples.length > 0 && <AddSampleDialog samples={missingSamples} onClose={() => setDialog(null)} onDone={closeAndReload} />}
       {dialog?.kind === 'rename' && <RenameDialog project={dialog.project} onClose={() => setDialog(null)} onDone={closeAndReload} />}
       {dialog?.kind === 'delete' && <DeleteDialog project={dialog.project} onClose={() => setDialog(null)} onDone={closeAndReload} />}

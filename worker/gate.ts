@@ -74,22 +74,25 @@ function gatePage(next: string, message = ''): string {
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0C1E31" />
 <meta name="robots" content="noindex, nofollow" />
 <title>${CONFIG.appName}: private</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <style>
-  html, body { height: 100%; margin: 0; }
-  body { display: flex; align-items: center; justify-content: center; background: #0C1E31; color: #fff; font: 15px system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
-  form { background: #0C1E31; border: 1px solid rgba(255,255,255,0.25); border-radius: 20px; padding: 28px; width: 340px; display: flex; flex-direction: column; gap: 14px; }
+  html, body { margin: 0; }
+  /* The padding keeps clear of a notch; dvh follows the phone's browser bars; the page scrolls if the keyboard leaves no room. */
+  body { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: #0C1E31; color: #fff; font: 16px system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
+  form { background: #0C1E31; border: 1px solid rgba(255,255,255,0.25); border-radius: 20px; padding: 24px; width: 100%; max-width: 340px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; }
   h1 { font-size: 20px; margin: 0; }
   .brand { display: flex; align-items: center; gap: 12px; }
   .brand svg { height: 44px; width: auto; flex: none; }
   .brand small { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.24em; color: rgba(255,255,255,0.6); margin-top: 2px; }
   p { margin: 0; color: rgba(255,255,255,0.8); }
-  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: rgba(255,255,255,0.8); }
-  input { font: inherit; padding: 8px 10px; border: 1px solid rgba(255,255,255,0.25); border-radius: 5px; background: #06182B; color: #fff; }
-  button { font: inherit; font-weight: 600; padding: 8px 12px; border: none; border-radius: 5px; background: #0077D4; color: #fff; cursor: pointer; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: rgba(255,255,255,0.8); }
+  /* 16 px and 48 px high: a phone's browser does not zoom the page on focus, and a finger can hit it. */
+  input { font: inherit; font-size: 16px; min-height: 48px; box-sizing: border-box; padding: 8px 10px; border: 1px solid rgba(255,255,255,0.25); border-radius: 5px; background: #06182B; color: #fff; }
+  button { font: inherit; font-weight: 600; min-height: 48px; padding: 8px 12px; border: none; border-radius: 5px; background: #0077D4; color: #fff; cursor: pointer; }
   button:hover { background: #0B88E9; }
   :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   .error { color: #fff; font-weight: 600; border-left: 4px solid #D13237; padding-left: 8px; }

@@ -12,6 +12,7 @@
 | 7. Whole houses | Done on branch `claude/v1-autopump`, not deployed: the toilet, the house outline, names beside parts that are turned, the tank's inlet side ([hand-over](docs/handover/house.md)) |
 | 8. Bladder tank | Done on branch `claude/v1-autopump`, not deployed: the part, Boyle's law, time stepping that is stable at any speed, findings, the browser test has 15 steps ([hand-over](docs/handover/bladder.md)) |
 | 9. Pressure reducing valve | Done on branch `claude/v1-autopump`, not deployed: the part, its three states, the pump dropping out when the mains returns, the browser test has 16 steps ([hand-over](docs/handover/reducing-valve.md)) |
+| 9. Layout and phones | Done on branch `claude/v1-layout`, not deployed: one top bar, a fixed slot for findings and settings, compact Setup tiles, a phone layout for the sign-in page, project list and Test, the browser test has 19 steps ([hand-over](docs/handover/layout.md)) |
 
 ## What works today
 
@@ -30,6 +31,8 @@
 - The public check on every commit and push.
 
 ## Known gaps
+
+- Layout: several published sources could not be read in the build environment and are listed as to-be-confirmed in `DECISIONS.md` section 18. The phone layout has not been tried on a real phone (safe areas, field zoom). No home-screen manifest yet.
 
 - No pass or fail checks on pressure at the geyser and showers yet (SPEC section 9). The pressures are shown; nothing judges them.
 - The geyser is a pass-through: its volume and heating are not modelled.

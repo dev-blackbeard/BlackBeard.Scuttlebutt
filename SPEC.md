@@ -21,7 +21,7 @@ Pass or fail checks on geyser and shower pressure come later (section 9). The pr
 
 **Projects.** A table of projects: name, description, last changed. Create a project (blank, or a copy of the sample), duplicate, rename, delete. The sample projects (section 6) are there on first visit. They can be edited or deleted, and "Add a sample project" brings back a fresh copy of the one the person chooses. There are no user accounts: everyone with the password shares the one list.
 
-**Project.** The project's name, a collapsible tab panel on the left with **Setup** and **Test**, and the open tab filling the rest. Changes save by themselves, with undo and redo.
+**Project.** One slim bar at the top (name, `Projects > project name`, saved state, Log out), a collapsible tab panel on the left with **Setup** and **Test**, and the open tab filling the rest. The drawing is the work: nothing beside it changes its size because of what the simulation is doing (section 2.3). Changes save by themselves, with undo and redo.
 
 ### 2.1 Setup tab
 
@@ -33,11 +33,13 @@ Pass or fail checks on geyser and shower pressure come later (section 9). The pr
   - Drop a valve, check valve or stopper onto a pipe: it is fitted inline.
   - Check valves show their direction arrow; one click reverses it.
   - Parts can be moved, turned, mirrored, renamed and deleted. Pipes follow the parts they join. Deleting a valve or check valve fitted in a pipe closes the pipe up; deleting anything else removes its pipes.
-- Right: the selected part's few settings, all with sensible defaults. Nothing needs typing for a working system.
+- Left: the parts as a grid of tiles (symbol and name; the description on hover and focus), with the pipe size choice above them. Right: a collapsible panel with the selected part's few settings, all with sensible defaults. Nothing needs typing for a working system.
 - **The drawing is a side-on view. Height on the screen is real height.** A tank drawn higher is higher; a lower tank is drawn lower; there is a ground line. Gravity needs no typed input. Pipe length is the drawn length at the grid scale (default: one square is 0.25 m), shown on each pipe, and can be typed over for a long run.
 - Loose ends are flagged, not blocked: a connection point with no pipe is treated as capped and marked.
 
 ### 2.2 Test tab
+
+(Layout: the drawing fills the space above one fixed-height transport bar. Findings are a collapsible panel at the right, a rail with counts when shut; help and "not modelled" are behind a "?" in the transport bar. See section 2.3.)
 
 - The same drawing. The parts are now controls: mains on or off, pump switch (with an on or off light), a pump with a controller on auto or off, valves open or closed, taps open or closed.
 - Water is shown moving: pipes animate in the direction of flow, faster for more flow. Three pipe states are told apart: flowing, full but still, no supply.
@@ -51,6 +53,12 @@ Pass or fail checks on geyser and shower pressure come later (section 9). The pr
   - A scrubber: drag back to look at any earlier moment. "Continue from here" carries on from that moment and drops what came after.
   - Reset, back to the starting state set in Setup.
 - Shortcuts so nobody has to wait: set a tank to empty, half or full.
+
+### 2.3 Layout and phones
+
+- Wide screens (600 px and up): the top bar, the left tab rail, the open tab. Each tab has a fixed right-hand slot (Test: findings; Setup: settings) that is a fixed width and scrolls inside itself, or a narrow rail showing counts. A panel's open or shut state is remembered on the device. Help that is read once sits behind a "?".
+- Phones (under 600 px wide, or under 480 px high on a touch screen): the sign-in page, the project list and the Test tab are fully usable. A project opens on Test. One finger pans the drawing, two pinch, a tap is a click; zoom and Fit are buttons. Findings are a bottom sheet (a side sheet on its side) over the drawing. The transport docks at the foot. Setup shows the drawing read-only with a sentence that editing needs a wider screen.
+- Sizes and where they come from: [`docs/handover/layout.md`](docs/handover/layout.md), `DECISIONS.md` section 18, `CONFIG.layout`.
 
 ## 3. The parts
 

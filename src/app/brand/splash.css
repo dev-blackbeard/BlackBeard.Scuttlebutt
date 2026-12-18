@@ -26,7 +26,7 @@
   stroke: var(--water); stroke-dasharray: 1; stroke-dashoffset: 0;
   animation: splash-fill calc(var(--splash-run) * 0.55) cubic-bezier(0.45, 0, 0.25, 1) calc(var(--splash-run) * 0.4) both;
 }
-.splash-tagline { fill: var(--text-3); font-family: var(--font-ui); font-weight: 500; font-size: 24px; letter-spacing: 0.5px; animation: splash-appear calc(var(--splash-run) * 0.2) ease-out calc(var(--splash-run) * 0.8) both; }
+.splash-tagline { fill: var(--text-3); font-family: var(--font-ui); font-weight: 500; letter-spacing: 0.5px; animation: splash-appear calc(var(--splash-run) * 0.2) ease-out calc(var(--splash-run) * 0.8) both; }
 
 .splash-brand {
   position: absolute; left: 0; right: 0; bottom: 4vh; display: flex; align-items: center; justify-content: center; gap: 10px;

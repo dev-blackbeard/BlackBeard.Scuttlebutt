@@ -7,6 +7,7 @@ import type { Part, PartType, Pipe, PipeSize, PortRef, ProjectDoc } from '../../
 import { PART_KINDS, drawnLengthM, looseEnds, partLabel } from '../../shared/parts'
 import { EditError, readTypedNumber, setGridM, setPartName, setPartProps, setPipeLength, setPipeSize, setPipeSizeSpec, shownLengthM, type NumberRule } from './edit'
 import { FIELDS, portWords, readProp } from './fields'
+import { SidePanel } from '../layout/SidePanel'
 
 export type Selection = { kind: 'part'; id: string } | { kind: 'pipe'; id: string }
 
@@ -200,13 +201,31 @@ export function LooseEnds({ doc, onPick }: { doc: ProjectDoc; onPick: (partId: s
   )
 }
 
-export function Inspector({ doc, selection, onChange, onPickLoose }: { doc: ProjectDoc; selection: Selection | null; onChange: (d: ProjectDoc) => void; onPickLoose: (partId: string) => void }) {
+export function Inspector({ doc, selection, onChange, onPickLoose, defaultOpen }: { doc: ProjectDoc; selection: Selection | null; onChange: (d: ProjectDoc) => void; onPickLoose: (partId: string) => void; defaultOpen: boolean }) {
   const part = selection?.kind === 'part' ? doc.parts.find((p) => p.id === selection.id) : undefined
   const pipe = selection?.kind === 'pipe' ? doc.pipes.find((p) => p.id === selection.id) : undefined
+  const loose = looseEnds(doc).length
   return (
-    <aside className="setup-inspector" data-control-id="setup.inspector">
-      {part ? <PartSettings key={part.id} doc={doc} part={part} onChange={onChange} /> : pipe ? <PipeSettings key={pipe.id} doc={doc} pipe={pipe} onChange={onChange} /> : <ProjectSettings doc={doc} onChange={onChange} />}
-      <LooseEnds doc={doc} onPick={onPickLoose} />
-    </aside>
+    <SidePanel
+      id="setup.settings"
+      title="Settings"
+      defaultOpen={defaultOpen}
+      badges={
+        loose > 0 ? (
+          <span className="badges">
+            <span className="badge badge-warning" title={`${loose} loose ends`} data-control-id="setup.settings.badge">
+              {loose}
+              <span className="sr-only"> loose ends</span>
+            </span>
+          </span>
+        ) : null
+      }
+      railStatus={`${loose} loose ends`}
+    >
+      <div className="setup-inspector" data-control-id="setup.inspector">
+        {part ? <PartSettings key={part.id} doc={doc} part={part} onChange={onChange} /> : pipe ? <PipeSettings key={pipe.id} doc={doc} pipe={pipe} onChange={onChange} /> : <ProjectSettings doc={doc} onChange={onChange} />}
+        <LooseEnds doc={doc} onPick={onPickLoose} />
+      </div>
+    </SidePanel>
   )
 }

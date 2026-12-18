@@ -77,3 +77,5 @@ Control ids: `diagram.part.<id>`, `diagram.port.<partId>.<portId>`, `diagram.pip
 5. `npm run typecheck` and `npm test` both pass (`tests/unit/edit.test.ts` for the editing, `tests/unit/diagram.test.ts` for the view and labels).
 
 In the dev app the project screen's undo and redo are placeholders, so the Undo and Redo buttons stay greyed there until the projects work lands.
+
+> Layout note: the parts panel is now a tile grid, the help sentence is behind a "?", and the settings panel collapses. See [layout.md](layout.md).

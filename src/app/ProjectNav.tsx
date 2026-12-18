@@ -1,7 +1,8 @@
 // The project tabs: a narrow panel down the left edge of a project screen, one row per tab with
 // an icon and the tab's name. A button at the top collapses the panel to its icons and expands
 // it again. The icons do not move when it collapses; only the names are hidden.
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { usePersistedFlag } from './layout/usePersisted'
 import type { ProjectTab } from './core'
 
 export interface ProjectNavTab {
@@ -39,15 +40,10 @@ function Icon({ children }: { children: ReactNode }) {
   )
 }
 
-// Kept while moving between tabs and between projects. A fresh page load starts expanded again.
-let collapsedNow = false
-
-export function ProjectNav({ tabs, active, onSelect }: { tabs: ProjectNavTab[]; active: ProjectTab; onSelect: (id: ProjectTab) => void }) {
-  const [collapsed, setCollapsed] = useState(collapsedNow)
-  const toggle = () => {
-    collapsedNow = !collapsed
-    setCollapsed(collapsedNow)
-  }
+// Remembered on the device. Until the person chooses, the names show on large windows only.
+export function ProjectNav({ tabs, active, onSelect, defaultCollapsed }: { tabs: ProjectNavTab[]; active: ProjectTab; onSelect: (id: ProjectTab) => void; defaultCollapsed: boolean }) {
+  const [collapsed, setCollapsed] = usePersistedFlag('nav-collapsed', defaultCollapsed)
+  const toggle = () => setCollapsed(!collapsed)
   const toggleName = collapsed ? 'Show tab names' : 'Hide tab names'
   return (
     <nav className={'project-nav' + (collapsed ? ' collapsed' : '')} aria-label="Project tabs" data-control-id="project.nav" data-collapsed={collapsed}>

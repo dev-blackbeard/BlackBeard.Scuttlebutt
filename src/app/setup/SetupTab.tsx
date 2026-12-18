@@ -10,6 +10,8 @@ import type { GridPoint, PartType, PipeSize, PortRef, ProjectDoc } from '../../s
 import { PART_KINDS, portPosition, portsOf } from '../../shared/parts'
 import { Diagram, type DiagramHandle, type DiagramPointer, type Hit } from '../diagram/Diagram'
 import { DiagramDemo } from '../diagram/DiagramDemo'
+import { HelpButton } from '../layout/HelpButton'
+import { useLayout } from '../layout/useLayout'
 import { PlacedSymbol } from '../diagram/symbols'
 import type { SetupTabProps } from '../project/tabs'
 import { EditError, deletePart, deletePipe, dropPart, joinPorts, joinToPipe, mirrorPart, movePart, portDirection, previewDrop, reverseCheckValve, routeBetween, turnPart } from './edit'
@@ -48,10 +50,30 @@ function nearestPort(doc: ProjectDoc, at: GridPoint, reach: number, not: PortRef
 
 export function SetupTab(props: SetupTabProps) {
   if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('diagramDemo')) return <DiagramDemo doc={props.doc} />
-  return <Editor {...props} />
+  return <SetupSwitch {...props} />
+}
+
+/** A phone views the drawing, with pan and zoom, and says that editing needs a wider screen. */
+function SetupSwitch(props: SetupTabProps) {
+  const layout = useLayout()
+  return layout.compact ? <ReadOnly doc={props.doc} /> : <Editor {...props} />
+}
+
+function ReadOnly({ doc }: { doc: ProjectDoc }) {
+  return (
+    <div className="setup is-readonly" data-control-id="setup">
+      <p className="setup-readonly-note" role="status" data-control-id="setup.readonly">
+        Editing needs a wider screen. You can pan and zoom the drawing here.
+      </p>
+      <div className="setup-canvas">
+        <Diagram doc={doc} showLengths partStates={tankLevels(doc)} />
+      </div>
+    </div>
+  )
 }
 
 function Editor({ doc, onChange, undo, redo, canUndo, canRedo }: SetupTabProps) {
+  const layout = useLayout()
   const [draft, setDraft] = useState<ProjectDoc | null>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [pipeSize, setPipeSize] = useState<PipeSize>('thick')
@@ -329,11 +351,19 @@ function Editor({ doc, onChange, undo, redo, canUndo, canRedo }: SetupTabProps) 
               Cancel pipe
             </button>
           )}
-        </div>
-        <div className={'setup-status' + (status ? ` setup-status-${status.tone}` : '')} role="status" data-control-id="setup.status">
-          {status?.text ?? 'Drag a part onto the drawing. Click a connection point, then another, to join them with pipe.'}
+          <span className="spacer" />
+          <HelpButton controlId="setup.help" title="Help with the drawing" placement="below">
+            <p data-control-id="setup.hint">Drag a part from the left onto the drawing. Click a connection point, then another, to join them with pipe. Click a connection point, then a place along a pipe, to make a junction.</p>
+            <p>A valve, check valve or stopper dropped on a pipe is fitted into it. Press R to turn a part, F to mirror it, Delete to remove it. Drag the background to move the drawing and use the wheel to zoom.</p>
+          </HelpButton>
         </div>
         <div className="setup-canvas" ref={stage}>
+          {/* What the drawing is saying right now floats over it, so it never moves the drawing. */}
+          {status && (
+            <div className={`setup-status setup-status-${status.tone}`} role="status" data-control-id="setup.status">
+              {status.text}
+            </div>
+          )}
           <Diagram
             ref={diagram}
             doc={shown}
@@ -348,7 +378,7 @@ function Editor({ doc, onChange, undo, redo, canUndo, canRedo }: SetupTabProps) 
           />
         </div>
       </div>
-      <Inspector doc={doc} selection={sel} onChange={commit} onPickLoose={(id) => setSelection({ kind: 'part', id })} />
+      <Inspector doc={doc} selection={sel} onChange={commit} onPickLoose={(id) => setSelection({ kind: 'part', id })} defaultOpen={layout.widthClass === 'large'} />
       {flying && panelDrag && !flying.over && (
         <div className="setup-flying" style={{ left: flying.x, top: flying.y }}>
           <PartIcon type={panelDrag.type} />
