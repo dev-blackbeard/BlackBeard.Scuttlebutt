@@ -7,7 +7,7 @@ import { durationWords, flowWords } from '../../shared/sim/words'
 import type { Finding, FindingCode, SimState, Solution } from '../../shared/sim/types'
 
 /** The findings that are drawn on the drawing as warnings. The rest are only in the strip. */
-export const DRAWN_WARNINGS: readonly FindingCode[] = ['mains-backflow', 'pump-recirculating', 'pump-running-dry', 'tank-overflowing']
+export const DRAWN_WARNINGS: readonly FindingCode[] = ['mains-backflow', 'pump-recirculating', 'pump-running-dry', 'autopump-no-water', 'autopump-cycling', 'tank-overflowing']
 
 export interface TestView {
   pipeStates: Record<string, PipeVisual>
@@ -50,6 +50,15 @@ export function buildView(doc: ProjectDoc, solution: Solution, state: SimState, 
         if (r.runningDry) readouts[part.id] = { lines: ['no water'], tone: 'warning', side: 'above' }
         else if (r.on) readouts[part.id] = { lines: [r.flowLMin >= still ? flowWords(r.flowLMin) : 'no flow'], side: 'above' }
         break
+      case 'autoPump': {
+        const controller = !r.power ? 'off' : r.running ? 'running' : r.noWater ? 'no-water' : 'standby'
+        partStates[part.id] = { on: r.running, controller }
+        if (controller === 'off') readouts[part.id] = { lines: ['off'], side: 'above' }
+        else if (controller === 'no-water') readouts[part.id] = { lines: ['no water'], tone: 'warning', side: 'above' }
+        else if (controller === 'running') readouts[part.id] = { lines: ['running', r.flowLMin >= still ? flowWords(r.flowLMin) : 'no flow'], side: 'above' }
+        else readouts[part.id] = { lines: ['standing by', ...(r.outletKPa !== null ? [kPa(r.outletKPa)] : [])], side: 'above' }
+        break
+      }
       case 'valve':
         partStates[part.id] = { open: r.open }
         break

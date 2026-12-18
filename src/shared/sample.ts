@@ -7,6 +7,9 @@
 // tank outlet a garden tap drains the tank by gravity, and a valved line runs down to a second
 // tank at a lower level, whose outlet is capped with a stopper.
 //
+// A second sample, "House with automatic pump", is the same house with the pump replaced by a pump
+// with a controller (see `autoSampleDoc`). `SAMPLES` lists both, each under a key.
+//
 // Ids are short and fixed so tests can name parts.
 import { blankDoc, newPart, type GridPoint, type Part, type Pipe, type PipeSize, type ProjectDoc } from './model'
 
@@ -93,3 +96,41 @@ export function sampleDoc(): ProjectDoc {
   ]
   return { ...doc, parts, pipes }
 }
+
+// ----------------------------------------------------------------------------- the second sample
+
+export const AUTO_SAMPLE_NAME = 'House with automatic pump'
+export const AUTO_SAMPLE_DESCRIPTION = [
+  'The same house, with a pump that has an automatic controller. It starts when the pressure falls and stops when the water stops. Its check valve is built in, so there is no separate one.',
+  'Things to try in Test:',
+  '1. Mains on, open a tap: the pump stands by, and the mains feeds the house.',
+  '2. Close the taps and turn the mains off: the pump still stands by, because the bypass check valve keeps the pressure in. Open a tap and the pump starts at once. Close the tap and it stops about 10 seconds later.',
+  '3. In Setup, delete the bypass check valve and the mains check valve. Turn the mains off: the pump starts the moment the mains goes, and water runs back into the street.',
+  '4. Put them back, then delete only the bypass check valve. Turn the mains off: the pump starts at once and keeps running, sending water round into its own tank. It stays on until the tank is full.',
+].join('\n')
+
+/** The sample house with the pump swapped for a pump with a controller, and the pump's own check valve left out. */
+export function autoSampleDoc(): ProjectDoc {
+  const doc = sampleDoc()
+  const parts = doc.parts
+    .filter((p) => p.id !== 'c-pump')
+    .map((p): Part => (p.id === 'pump' ? newPart('autoPump', 'pump', p.x, p.y, { name: 'Pump with controller' }) : p))
+  // The pump's outlet now goes straight to the house line.
+  const pipes = doc.pipes
+    .filter((p) => p.a.partId !== 'c-pump' && p.b.partId !== 'c-pump')
+    .concat({ id: 'p-pump-house', a: { partId: 'pump', portId: 'out' }, b: { partId: 'j-house', portId: 'j' }, size: 'thick', via: [], lengthM: null })
+  return { ...doc, parts, pipes }
+}
+
+/** The samples, in the order they are offered. Each has a key that is kept for good: the database remembers which were added. */
+export interface Sample {
+  key: string
+  name: string
+  description: string
+  doc: () => ProjectDoc
+}
+export const SAMPLES: readonly Sample[] = [
+  { key: 'tank-and-pump', name: SAMPLE_NAME, description: SAMPLE_DESCRIPTION, doc: sampleDoc },
+  { key: 'automatic-pump', name: AUTO_SAMPLE_NAME, description: AUTO_SAMPLE_DESCRIPTION, doc: autoSampleDoc },
+]
+export const sampleByKey = (key: string): Sample | undefined => SAMPLES.find((s) => s.key === key)

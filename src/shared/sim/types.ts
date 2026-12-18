@@ -21,6 +21,16 @@
 // mains is for, and the engine reports it. A closed valve is the Valve part.
 import type { ProjectDoc } from '../model'
 
+/** What a pump's controller remembers. */
+export interface ControllerState {
+  /** The controller has the pump running. */
+  running: boolean
+  /** How long the flow has been below the "flow has stopped" limit while running, in seconds. */
+  lowFlowS: number
+  /** The controller stopped the pump, or cannot start it, for lack of water. */
+  noWater: boolean
+}
+
 /** Everything that changes while a test runs. Small on purpose: it is what the scrubber stores. */
 export interface SimState {
   /** Simulated seconds since the test started. */
@@ -29,6 +39,18 @@ export interface SimState {
   tankVolumeL: Record<string, number>
   /** The position of each switch, by part id. True is on (mains, pump) or open (valve, outlet). */
   controls: Record<string, boolean>
+  /**
+   * The controller of each pump with a controller, by part id. The pump's own switch (in
+   * `controls`) is the controller's power.
+   */
+  controllers: Record<string, ControllerState>
+  /**
+   * The head of water, in metres above the ground, that each connection point last had while
+   * water reached it, by portKey. Water that is shut in (closed in with no way out) keeps its
+   * pressure, and this is where that pressure is remembered. Points that were never supplied, or
+   * whose water has since run away, have no entry.
+   */
+  heldHeadM: Record<string, number>
 }
 
 export type PipeStatus =
@@ -71,6 +93,26 @@ export type PartReading =
       secondsToEmpty: number | null
     }
   | { type: 'pump'; on: boolean; flowLMin: number; /** Pressure added across the pump. */ boostKPa: number; /** On, with no water to pump. */ runningDry: boolean }
+  | {
+      type: 'autoPump'
+      /** The switch: "auto" (true) or off (false). */
+      power: boolean
+      /** The pump is running. */
+      running: boolean
+      /** Powered, with water at its inlet, and not running because the pressure is high enough. */
+      standingBy: boolean
+      /** Powered but not running, because no water reaches its inlet. */
+      noWater: boolean
+      flowLMin: number
+      /** Pressure added across the pump. */
+      boostKPa: number
+      /** Pressure at its outlet. Null where there is none to read. */
+      outletKPa: number | null
+      /** The pressure at its outlet is shut-in water holding its pressure, not water being supplied. */
+      holding: boolean
+      startKPa: number
+      stopDelayS: number
+    }
   | { type: 'valve'; open: boolean; flowLMin: number }
   | { type: 'checkValve'; flowLMin: number; /** Holding back water that is pushing the wrong way. */ holding: boolean }
   | { type: 'outlet'; open: boolean; flowLMin: number; /** Pressure behind the outlet. Null with no supply. */ pressureKPa: number | null }
@@ -88,6 +130,10 @@ export type FindingCode =
   | 'check-valve-holding'
   | 'pump-running-dry'
   | 'pump-recirculating'
+  | 'autopump-standing-by'
+  | 'autopump-no-water'
+  | 'autopump-off'
+  | 'autopump-cycling'
   | 'outlet-no-water'
   | 'no-supply'
 
@@ -118,6 +164,14 @@ export interface Engine {
   solve(doc: ProjectDoc, state: SimState): Solution
   /** Let `seconds` of simulated time pass. Steps are small inside, so the answer does not depend on how the time is cut up by the caller. */
   advance(doc: ProjectDoc, state: SimState, seconds: number): SimState
+  /**
+   * Let the controllers react to the state as it is now (a switch was just flipped, say), and
+   * remember the pressure of any water now shut in. Returns the new state and what the
+   * controllers did.
+   */
+  settle(doc: ProjectDoc, state: SimState): { state: SimState; events: ControllerEvent[] }
+  /** Like `advance`, and also says when a controller started or stopped a pump by itself. */
+  advanceWithEvents(doc: ProjectDoc, state: SimState, seconds: number): { state: SimState; events: ControllerEvent[] }
   /** Flip a switch. Returns a new state; unknown or unswitchable parts leave it unchanged. */
   setControl(state: SimState, partId: string, value: boolean): SimState
   /** Set a tank's volume, for "set to empty, half or full". Clamped to the tank's capacity. */
@@ -132,6 +186,11 @@ export interface TimelineEvent {
   /** For example "Mains off" or "Pump on". */
   label: string
   partId: string | null
+}
+
+/** A controller started or stopped a pump by itself. `state` is the system just after. */
+export interface ControllerEvent extends TimelineEvent {
+  state: SimState
 }
 
 /** Everything that has happened in a test so far. Implemented in src/shared/sim/timeline.ts. */

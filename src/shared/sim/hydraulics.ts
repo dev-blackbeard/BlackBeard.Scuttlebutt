@@ -8,7 +8,14 @@
 // and the solution is repeated until none needs to change.
 //
 // Before solving, every connection point that water could reach from a supply (a mains that is
-// on, a tank with water in it) is found. Everything else has no supply: no pressure, no flow.
+// on, a tank with water in it) is found. Everything else has no supply and no flow. What it has
+// instead depends on whether the water has a way out:
+//   - With a way out (an open tap, a float valve that is open, a mains that is off, an empty
+//     tank's outlet) it has run away: no pressure.
+//   - With no way out it is shut in. It keeps its water and the pressure it last had while it was
+//     supplied. That pressure is remembered in the state (`heldHeadM`). If it was never supplied
+//     its pressure is not known.
+// Where shut-in water of different pressures is joined and stays shut in, the higher pressure wins.
 import { CONFIG } from '../config'
 import { controlAtStart, type ProjectDoc } from '../model'
 import type { SimState } from './types'
@@ -41,6 +48,33 @@ export interface Hydraulics {
   empty: Uint8Array
   /** Per mains: flow out into the house, m3/s. Negative is water going back. */
   mainsQ: Float64Array
+  /** Per node: 1 when it has no supply and no way out: shut-in water. */
+  shutIn: Uint8Array
+  /** Per node: the head in metres where there is water at a known pressure (supplied, or shut in
+   *  with a remembered pressure). NaN elsewhere. */
+  effHeadM: Float64Array
+  /** Per node: what to remember for the next solve. Equal to `effHeadM`. */
+  nextHeldM: Float64Array
+}
+
+/** The remembered heads of a state as one number per node, NaN where there is none. */
+export function heldArray(net: Network, held: Record<string, number> | undefined): Float64Array {
+  const out = new Float64Array(net.nodes.length).fill(NaN)
+  if (!held) return out
+  net.nodes.forEach((node, i) => {
+    const v = held[node.key]
+    if (typeof v === 'number' && Number.isFinite(v)) out[i] = v
+  })
+  return out
+}
+
+/** The remembered heads of the network as they are kept in the state. */
+export function heldRecord(net: Network, held: Float64Array): Record<string, number> {
+  const out: Record<string, number> = {}
+  net.nodes.forEach((node, i) => {
+    if (Number.isFinite(held[i])) out[node.key] = held[i]
+  })
+  return out
 }
 
 /** A shut link still joins its ends by this tiny conductance, so a section held only by shut
@@ -73,7 +107,8 @@ const ONE_WAY: Record<string, boolean> = { checkValve: true, pump: true, mainsOf
 // many rounds the solver takes, never (beyond the tolerance) what it finds.
 const warm = new WeakMap<Network, { q: Float64Array; open: Uint8Array }>()
 
-export function solveHydraulics(net: Network, state: SimState): Hydraulics {
+/** `held` is the remembered heads (see `heldArray`); without it they are read from the state. */
+export function solveHydraulics(net: Network, state: SimState, held?: Float64Array): Hydraulics {
   const { nodes, links, tanks, mains } = net
   const volumes = state.tankVolumeL
   const nN = nodes.length
@@ -104,8 +139,11 @@ export function solveHydraulics(net: Network, state: SimState): Hydraulics {
       case 'geyser':
         on[k] = 1
         break
-      case 'valve':
       case 'pump':
+        // A pump with a controller runs when it is switched on and its controller has started it.
+        on[k] = controlValue(net, state, link.partId!) && (!link.auto || state.controllers?.[link.partId!]?.running === true) ? 1 : 0
+        break
+      case 'valve':
       case 'outlet':
         on[k] = controlValue(net, state, link.partId!) ? 1 : 0
         if (link.kind === 'outlet') sinkHeadM[k] = nodes[link.from].elevM
@@ -154,6 +192,34 @@ export function solveHydraulics(net: Network, state: SimState): Hydraulics {
       }
     }
   }
+
+  // Water with no supply and no way out is shut in. Working back from every open end, a point
+  // has a way out if water could run from it to one: through a link that is in use, forwards
+  // through anything, backwards only through a link that passes both ways. Reaching a supplied
+  // point is not a way out: that water cannot leave, it can only fall to that pressure.
+  const drains = new Uint8Array(nN)
+  const drainQueue: number[] = []
+  links.forEach((link, k) => {
+    if (on[k] && link.to < 0 && !supplied[link.from] && !drains[link.from]) {
+      drains[link.from] = 1
+      drainQueue.push(link.from)
+    }
+  })
+  while (drainQueue.length) {
+    const n = drainQueue.pop()!
+    for (const k of net.linksAt[n]) {
+      const link = links[k]
+      if (!on[k] || link.to < 0) continue
+      const arrives = link.to === n
+      if (!arrives && ONE_WAY[link.kind]) continue
+      const other = arrives ? link.from : link.to
+      if (supplied[other] || drains[other]) continue
+      drains[other] = 1
+      drainQueue.push(other)
+    }
+  }
+  const shutIn = new Uint8Array(nN)
+  for (let i = 0; i < nN; i++) shutIn[i] = !supplied[i] && !drains[i] ? 1 : 0
 
   // The unknowns: heads of supplied points that no supply holds.
   const index = new Int32Array(nN).fill(-1)
@@ -271,9 +337,60 @@ export function solveHydraulics(net: Network, state: SimState): Hydraulics {
   for (const k of usedList) if (!open[k] || (ONE_WAY[links[k].kind] && q[k] < 0)) q[k] = 0
   warm.set(net, { q: q.slice(), open: open.slice() })
 
+  // The pressure of shut-in water: what it last had. Points joined by a path that passes both
+  // ways are one body of water and share one head, the highest remembered in it. A check valve
+  // that would pass water from one shut-in body to another lets the lower one take the higher
+  // head; one that would pass water from shut-in water into a supply lets it fall to that
+  // supply's head.
+  const before = held ?? heldArray(net, state.heldHeadM)
+  const parent = new Int32Array(nN)
+  for (let i = 0; i < nN; i++) parent[i] = i
+  const root = (i: number): number => {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]]
+      i = parent[i]
+    }
+    return i
+  }
+  links.forEach((link, k) => {
+    if (on[k] && link.to >= 0 && shutIn[link.from] && shutIn[link.to] && !ONE_WAY[link.kind]) parent[root(link.from)] = root(link.to)
+  })
+  const bodyHead = new Float64Array(nN).fill(NaN)
+  for (let i = 0; i < nN; i++) {
+    if (!shutIn[i] || !Number.isFinite(before[i])) continue
+    const r = root(i)
+    if (!(bodyHead[r] >= before[i])) bodyHead[r] = before[i]
+  }
+  for (let pass = 0; pass < 8; pass++) {
+    let moved = false
+    links.forEach((link, k) => {
+      if (link.kind !== 'checkValve' || !on[k] || link.to < 0) return
+      if (shutIn[link.from] && shutIn[link.to]) {
+        const a = root(link.from)
+        const b = root(link.to)
+        if (Number.isFinite(bodyHead[a]) && !(bodyHead[b] >= bodyHead[a])) {
+          bodyHead[b] = bodyHead[a]
+          moved = true
+        }
+      } else if (shutIn[link.from] && supplied[link.to]) {
+        const a = root(link.from)
+        if (Number.isFinite(bodyHead[a]) && Number.isFinite(H[link.to]) && bodyHead[a] > H[link.to] + OPEN_ABOVE_M) {
+          bodyHead[a] = H[link.to]
+          moved = true
+        }
+      }
+    })
+    if (!moved) break
+  }
+  const effHeadM = new Float64Array(nN).fill(NaN)
+  for (let i = 0; i < nN; i++) {
+    if (supplied[i]) effHeadM[i] = H[i]
+    else if (shutIn[i]) effHeadM[i] = bodyHead[root(i)]
+  }
+
   for (let i = 0; i < nN; i++) if (!supplied[i]) H[i] = NaN
-  const held = new Uint8Array(nN)
-  for (let i = 0; i < nN; i++) held[i] = Number.isNaN(fixedHead[i]) ? 0 : 1
+  const heldPoint = new Uint8Array(nN)
+  for (let i = 0; i < nN; i++) heldPoint[i] = Number.isNaN(fixedHead[i]) ? 0 : 1
 
   // Flow out of a held point: the sum over its links.
   const outOf = (node: number): number => {
@@ -298,7 +415,7 @@ export function solveHydraulics(net: Network, state: SimState): Hydraulics {
     mainsQ[i] = Number.isNaN(fixedHead[m.node]) ? -(used[m.offLink] ? q[m.offLink] : 0) : outOf(m.node)
   })
 
-  return { net, supplied, held, headM: H, qM3S: q, used, open, sinkHeadM, tankInQ, tankOutQ, floatOpen, empty, mainsQ }
+  return { net, supplied, held: heldPoint, headM: H, qM3S: q, used, open, sinkHeadM, tankInQ, tankOutQ, floatOpen, empty, mainsQ, shutIn, effHeadM, nextHeldM: effHeadM }
 }
 
 export const hydraulicsFor = (doc: ProjectDoc, state: SimState): Hydraulics => solveHydraulics(compiled(doc), state)

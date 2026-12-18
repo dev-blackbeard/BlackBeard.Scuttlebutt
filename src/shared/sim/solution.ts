@@ -6,7 +6,8 @@ import { partLabel } from '../parts'
 import type { Finding, PartReading, PipeReading, PortPressures, SimState, Solution } from './types'
 import { compiled, kPaOfHead, type Network } from './network'
 import { FULL_FRAC } from './advance'
-import { controlValue, OPEN_ABOVE_M, solveHydraulics, type Hydraulics } from './hydraulics'
+import { controlValue, heldArray, OPEN_ABOVE_M, type Hydraulics } from './hydraulics'
+import { copyControllers, settleInstant } from './controller'
 import { durationWords, flowWords, listWords } from './words'
 
 const STILL = CONFIG.sim.stillBelowLMin
@@ -18,15 +19,25 @@ const SHOWN_FULL_FRAC = 1e-6
 /** Below this gauge pressure a point sits above the water that feeds it, in kPa. */
 const ABOVE_WATER_KPA = -0.01
 
-export function solve(doc: ProjectDoc, state: SimState): Solution {
+export function solve(doc: ProjectDoc, rawState: SimState): Solution {
   const net = compiled(doc)
-  const h = solveHydraulics(net, state)
+  // Show the system as its controllers would have it at this moment, even if the state has not
+  // been settled yet (a switch was only just flipped).
+  const controllers = copyControllers(net, rawState.controllers)
+  const held = heldArray(net, rawState.heldHeadM)
+  const h = settleInstant(net, rawState, controllers, held, null, () => rawState)
+  const state: SimState = { ...rawState, controllers }
   const { nodes, links } = net
 
   // Pressure at every point. A point above the water that feeds it, with nothing moving through
-  // it, has no water in it (air is not modelled, so it would otherwise show suction).
+  // it, has no water in it (air is not modelled, so it would otherwise show suction). Water that
+  // is shut in has the pressure it last had.
   const pressure: (number | null)[] = nodes.map((node, i) => {
-    if (!h.supplied[i]) return null
+    if (!h.supplied[i]) {
+      if (!Number.isFinite(h.effHeadM[i])) return null
+      const p = kPaOfHead(h.effHeadM[i] - node.elevM)
+      return p >= ABOVE_WATER_KPA ? Math.max(0, p) : null
+    }
     const p = kPaOfHead(h.headM[i] - node.elevM)
     if (p >= ABOVE_WATER_KPA) return Math.max(0, p)
     const moving = net.linksAt[i].some((k) => h.used[k] && Math.abs(toLMin(h.qM3S[k])) >= STILL)
@@ -41,7 +52,8 @@ export function solve(doc: ProjectDoc, state: SimState): Solution {
     if (link.kind !== 'pipe') return
     const flowLMin = toLMin(h.qM3S[k])
     const area = (Math.PI * link.boreM * link.boreM) / 4
-    const reached = pressure[link.from] !== null || pressure[link.to] !== null
+    // Water that is shut in is still, whether or not its pressure is known.
+    const reached = pressure[link.from] !== null || pressure[link.to] !== null || h.shutIn[link.from] === 1 || h.shutIn[link.to] === 1
     const status = !reached ? 'no-supply' : Math.abs(flowLMin) >= STILL ? 'flowing' : 'still'
     pipes[link.id] = { flowLMin, velocityMS: flowLMin / 60000 / area, status }
   })
@@ -102,6 +114,31 @@ export function solve(doc: ProjectDoc, state: SimState): Solution {
         parts[part.id] = { type: 'pump', on, flowLMin: partFlow(part.id), boostKPa, runningDry: on && !h.supplied[inN] }
         break
       }
+      case 'autoPump': {
+        const power = controlValue(net, state, part.id)
+        const running = power && state.controllers[part.id].running
+        const inN = nodeOf(part.id, 'in')
+        const outN = nodeOf(part.id, 'out')
+        const k = net.partLink.get(part.id)!
+        const water = h.supplied[inN] === 1
+        let boostKPa = 0
+        if (running && h.supplied[inN] && h.supplied[outN]) boostKPa = Math.min(part.props.shutOffKPa, kPaOfHead(h.headM[outN] - h.headM[inN]))
+        if (running && h.used[k] && !h.open[k]) boostKPa = part.props.shutOffKPa
+        parts[part.id] = {
+          type: 'autoPump',
+          power,
+          running,
+          standingBy: power && !running && water,
+          noWater: power && !running && !water,
+          flowLMin: partFlow(part.id),
+          boostKPa,
+          outletKPa: pressure[outN],
+          holding: !running && !h.supplied[outN] && h.shutIn[outN] === 1 && pressure[outN] !== null,
+          startKPa: part.props.startKPa,
+          stopDelayS: part.props.stopDelayS,
+        }
+        break
+      }
       case 'valve':
         parts[part.id] = { type: 'valve', open: controlValue(net, state, part.id), flowLMin: partFlow(part.id) }
         break
@@ -136,9 +173,12 @@ function isHolding(net: Network, h: Hydraulics, partId: string): boolean {
   if (k === undefined) return false
   const link = net.links[k]
   const out = link.to
-  if (out < 0 || !h.supplied[out] || h.headM[out] <= net.nodes[out].elevM) return false
+  // Water at a known pressure on the outlet side: supplied, or shut in and holding its pressure.
+  const outHead = h.effHeadM[out]
+  if (out < 0 || !Number.isFinite(outHead) || outHead <= net.nodes[out].elevM) return false
   if (h.used[k] && h.open[k] && h.qM3S[k] > 0) return false
-  return !h.supplied[link.from] || h.headM[out] - h.headM[link.from] > OPEN_ABOVE_M
+  const inHead = h.effHeadM[link.from]
+  return !Number.isFinite(inHead) || outHead - inHead > OPEN_ABOVE_M
 }
 
 /** The tanks a pump draws from, and whether what it delivers goes back into one of them. */
@@ -199,6 +239,37 @@ function findings(doc: ProjectDoc, net: Network, h: Hydraulics, s: Solution, pre
   const add = (code: Finding['code'], level: Finding['level'], text: string, partIds: string[], pipeIds: string[] = []) =>
     out.push({ code, level, text, partIds, pipeIds })
   const label = (part: Part) => partLabel(part)
+  const kPa = (v: number) => `${Math.round(v)} kPa`
+
+  /** What a pump with a controller is doing, in words. */
+  const autoPumpFindings = (part: Part, r: Extract<PartReading, { type: 'autoPump' }>) => {
+    const name = label(part)
+    if (!r.power) {
+      add('autopump-off', 'note', `${name} is switched off.`, [part.id])
+    } else if (r.noWater) {
+      add('autopump-no-water', 'warning', `${name} has stopped: no water reaches it. It starts again by itself when water is back.`, [part.id])
+    } else if (r.standingBy) {
+      const how = r.holding ? 'hold' : 'are at'
+      add(
+        'autopump-standing-by',
+        'note',
+        `${name} is standing by: the pipes after it ${how} ${kPa(r.outletKPa ?? 0)}, above its start pressure of ${kPa(r.startKPa)}. It starts when the pressure falls, for example when a tap opens.`,
+        [part.id],
+      )
+    } else if (r.running && r.flowLMin < CONFIG.sim.controller.flowStoppedBelowLMin && part.type === 'autoPump') {
+      // A pump that cannot lift the pressure above its start pressure starts again every time it stops.
+      const inKPa = pressure[net.nodeIndex.get(`${part.id}:in`) ?? -1] ?? 0
+      const reachKPa = part.props.shutOffKPa + inKPa
+      if (reachKPa <= part.props.startKPa) {
+        add(
+          'autopump-cycling',
+          'warning',
+          `${name} keeps starting again. It can only raise the pressure to ${kPa(reachKPa)}, which is not above its start pressure of ${kPa(part.props.startKPa)}. So each time it stops after ${Math.round(part.props.stopDelayS)} s without flow, it starts again at once.`,
+          [part.id],
+        )
+      }
+    }
+  }
 
   for (const part of doc.parts) {
     const r = s.parts[part.id]
@@ -209,8 +280,9 @@ function findings(doc: ProjectDoc, net: Network, h: Hydraulics, s: Solution, pre
   }
   for (const part of doc.parts) {
     const r = s.parts[part.id]
-    if (r?.type !== 'pump') continue
-    if (r.runningDry) add('pump-running-dry', 'warning', `${label(part)} is on but has no water to pump.`, [part.id])
+    if (r?.type !== 'pump' && r?.type !== 'autoPump') continue
+    if (r.type === 'pump' && r.runningDry) add('pump-running-dry', 'warning', `${label(part)} is on but has no water to pump.`, [part.id])
+    if (r.type === 'autoPump') autoPumpFindings(part, r)
     const loop = recirculation(net, h, part.id)
     if (loop) {
       const tank = net.partById.get(net.tanks[loop.tank].partId)!
@@ -252,7 +324,7 @@ function findings(doc: ProjectDoc, net: Network, h: Hydraulics, s: Solution, pre
   if (dry.length) {
     const cutOff = doc.parts.filter((part) => {
       const ends = net.nodes.map((n, i) => (n.partId === part.id ? i : -1)).filter((i) => i >= 0)
-      return part.type !== 'junction' && part.type !== 'mains' && ends.length > 0 && ends.every((i) => pressure[i] === null)
+      return part.type !== 'junction' && part.type !== 'mains' && ends.length > 0 && ends.every((i) => pressure[i] === null && !h.shutIn[i])
     })
     const names = cutOff.map(label)
     const text = names.length
