@@ -1,0 +1,35 @@
+// The engine: see types.ts for the contract and hydraulics.ts for how the network is solved.
+import { controlAtStart, type ProjectDoc } from '../model'
+import { advance } from './advance'
+import { solve } from './solution'
+import type { Engine, SimState } from './types'
+
+export function initialState(doc: ProjectDoc): SimState {
+  const tankVolumeL: Record<string, number> = {}
+  const controls: Record<string, boolean> = {}
+  for (const part of doc.parts) {
+    if (part.type === 'tank') tankVolumeL[part.id] = (part.props.capacityL * Math.min(100, Math.max(0, part.props.startLevelPct))) / 100
+    const control = controlAtStart(part)
+    if (control !== null) controls[part.id] = control
+  }
+  return { tS: 0, tankVolumeL, controls }
+}
+
+/** Only the switches the state already holds can be flipped: initialState lists every one. */
+export function setControl(state: SimState, partId: string, value: boolean): SimState {
+  if (!(partId in state.controls) || state.controls[partId] === value) return state
+  return { ...state, controls: { ...state.controls, [partId]: value } }
+}
+
+export function setTankVolume(doc: ProjectDoc, state: SimState, partId: string, volumeL: number): SimState {
+  const tank = doc.parts.find((p) => p.id === partId)
+  if (!tank || tank.type !== 'tank' || !Number.isFinite(volumeL)) return state
+  const clamped = Math.min(tank.props.capacityL, Math.max(0, volumeL))
+  return { ...state, tankVolumeL: { ...state.tankVolumeL, [partId]: clamped } }
+}
+
+export { advance, solve }
+export { advanceWithTotals, type WaterTotals } from './advance'
+export { createTimeline } from './timeline'
+
+export const engine: Engine = { initialState, solve, advance, setControl, setTankVolume }
