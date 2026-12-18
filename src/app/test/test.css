@@ -1,0 +1,42 @@
+/* The Test tab: the drawing, the findings strip and the transport bar. */
+.test { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--panel); }
+.test-stage { flex: 1; min-height: 0; position: relative; }
+.test-stage > .dg-wrap, .test-stage > div:first-child { height: 100%; }
+.test-empty { padding: 24px; max-width: 520px; }
+.test-hint { position: absolute; left: var(--s3); bottom: var(--s2); margin: 0; font-size: 12px; pointer-events: none; }
+.test-looking { position: absolute; top: var(--s2); left: 50%; transform: translateX(-50%); background: var(--control); border: 1px solid var(--line); border-left: 4px solid var(--warning); padding: var(--s1) var(--s3); border-radius: var(--radius-button); font-weight: 600; pointer-events: none; }
+
+/* parts that can be clicked glow a little when the pointer is over them */
+.test-stage .dg-clickable:hover { filter: drop-shadow(0 0 4px var(--text)); }
+
+/* tank level menu */
+.test-menu-backdrop { position: absolute; inset: 0; z-index: 10; }
+.test-menu { position: absolute; z-index: 11; display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-button); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6); }
+.test-menu-title { font-family: var(--font-heading); font-weight: 600; color: var(--text-2); }
+
+/* findings */
+.test-findings { flex: none; max-height: 22%; min-height: 36px; overflow-y: auto; padding: var(--s2) var(--s3); border-top: 1px solid var(--line); background: var(--panel); }
+.test-findings ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); }
+.test-findings-none { margin: 0; }
+.app .test-finding { display: inline-flex; align-items: center; gap: var(--s1); text-align: left; background: var(--control); border-color: var(--line); padding: 2px var(--s2); font-weight: 400; }
+.app .test-finding-warning { border-color: var(--warning); color: var(--text); }
+.app .test-finding.pinned { box-shadow: 0 0 0 2px var(--text); }
+.test-finding-mark { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: var(--warning); color: var(--page); font-weight: 700; font-size: 12px; flex: none; }
+.test-holding { margin-top: var(--s1); color: var(--text-3); }
+.test-holding summary { cursor: pointer; font-size: 13px; }
+.test-holding ul { margin-top: var(--s1); }
+
+/* transport */
+.test-transport { flex: none; display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); border-top: 1px solid var(--line); background: var(--panel); }
+.test-play { min-width: 76px; }
+.test-speeds { display: flex; gap: var(--s1); }
+.test-clock { font-family: var(--font-figures); font-size: 18px; min-width: 76px; text-align: center; }
+.test-timeline { position: relative; flex: 1; min-width: 160px; height: 28px; display: flex; align-items: center; }
+.app .test-scrubber { width: 100%; margin: 0; padding: 0; background: transparent; border: none; accent-color: var(--text); position: relative; z-index: 1; }
+.test-marks { position: absolute; left: 8px; right: 8px; top: 0; bottom: 0; pointer-events: none; }
+.test-mark { position: absolute; top: 2px; bottom: 2px; width: 6px; margin-left: -3px; background: var(--warning); border-radius: 2px; pointer-events: auto; z-index: 2; opacity: 0.9; }
+.test-mark:hover { opacity: 1; box-shadow: 0 0 0 2px var(--text); }
+.test-note { flex: none; margin: 0; padding: 0 var(--s3) var(--s2); font-size: 12px; }
+
+/* Readings as text: out of sight, but there for a screen reader. */
+.test-readings { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

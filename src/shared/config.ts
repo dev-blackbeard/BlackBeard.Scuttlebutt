@@ -132,6 +132,15 @@ export const CONFIG = {
     stepErrorFrac: 2e-6,
     /** Speeds offered on the transport bar: simulated seconds per real second. */
     speeds: [1, 10, 60, 600],
+    /** The speed the Test tab starts at. */
+    defaultSpeed: 1,
+    /** The most real time one frame may count, in milliseconds. A stalled or hidden tab then
+     *  does not leap ahead when it wakes. */
+    maxFrameMs: 100,
+    /** The Test tab redraws at most this often, in milliseconds. The run itself moves on every frame. */
+    redrawEveryMs: 33,
+    /** The tank shortcuts: the share of the capacity each sets. */
+    tankShortcuts: { empty: 0, half: 0.5, full: 1 },
     /** A snapshot is kept for the scrubber this often, in simulated seconds. */
     snapshotEveryS: 5,
     /** Flows smaller than this are shown as still, in litres per minute. */
