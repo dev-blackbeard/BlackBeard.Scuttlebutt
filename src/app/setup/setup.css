@@ -1,0 +1,54 @@
+/* The Setup tab: parts on the left, the drawing in the middle, settings on the right. */
+.setup { flex: 1; min-height: 0; display: grid; grid-template-columns: 236px minmax(0, 1fr) 300px; background: var(--panel); }
+.setup-demo { flex: 1; min-height: 0; }
+
+/* parts panel */
+.setup-parts, .setup-inspector { min-height: 0; overflow-y: auto; padding: var(--s2) var(--s3) var(--s3); background: var(--panel); }
+.setup-parts { border-right: 1px solid var(--line); user-select: none; -webkit-user-select: none; }
+.setup-inspector { border-left: 1px solid var(--line); }
+.setup-block { margin-bottom: var(--s3); }
+.setup-block h3 { margin-bottom: var(--s1); }
+.setup-tip { margin: var(--s1) 0 0; font-size: 12px; }
+.setup-switch { display: flex; gap: var(--s1); }
+.app .setup-switch button { flex: 1; display: flex; flex-direction: column; align-items: center; padding: var(--s1) var(--s2); line-height: 1.25; }
+.setup-switch-size { font-size: 12px; color: var(--text-2); font-weight: 400; }
+.setup-part-list { display: flex; flex-direction: column; gap: var(--s1); }
+.setup-part { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s2); border: 1px solid var(--line); border-radius: var(--radius-button); background: var(--control); cursor: grab; touch-action: none; }
+.setup-part:hover { background: var(--control-hover); }
+.setup-part:active { cursor: grabbing; }
+.setup-icon { flex: none; width: 58px; height: 40px; }
+.setup-icon .dg-symbol { fill: none; stroke: var(--text); stroke-linecap: round; stroke-linejoin: round; }
+.setup-part-text { display: flex; flex-direction: column; min-width: 0; }
+.setup-part-name { font-weight: 600; }
+.setup-part-hint { font-size: 12px; color: var(--text-3); line-height: 1.25; }
+.setup-flying { position: fixed; z-index: 3000; pointer-events: none; transform: translate(-50%, -50%); opacity: 0.85; background: var(--control); border: 1px solid var(--line); border-radius: var(--radius-button); padding: var(--s1); }
+
+/* the middle */
+.setup-stage { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.setup-toolbar { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line); flex: none; }
+.setup-sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 var(--s1); }
+.setup-status { flex: none; padding: 5px var(--s3); min-height: 28px; font-size: 13px; color: var(--text-3); border-bottom: 1px solid var(--line); }
+.setup-status-info { color: var(--text-2); }
+.setup-status-error { color: var(--text); border-left: 4px solid var(--danger); background: var(--control); }
+.setup-canvas { flex: 1; min-height: 0; position: relative; }
+
+/* on the drawing */
+.setup-rubber { fill: none; stroke: var(--text); stroke-dasharray: 0.4 0.3; stroke-linejoin: round; opacity: 0.8; pointer-events: none; }
+.setup-join-start, .setup-join-target { fill: none; stroke: var(--text); stroke-width: 0.08; pointer-events: none; }
+.setup-join-target { stroke-width: 0.1; }
+.dg-symbol.dg-ghost { opacity: 0.55; }
+
+/* settings */
+.setup-settings h2 { margin-bottom: var(--s1); }
+.setup-help { margin: 0 0 var(--s2); font-size: 12px; line-height: 1.4; }
+.setup-field { margin-bottom: var(--s2); }
+.setup-input-row { display: flex; align-items: center; gap: var(--s2); }
+.setup-unit { flex: none; min-width: 38px; color: var(--text-3); font-size: 12px; }
+.setup-field input[aria-invalid='true'] { border-color: var(--danger); }
+.setup-error { color: var(--text); font-size: 12px; border-left: 3px solid var(--danger); padding-left: var(--s2); }
+.setup-check { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s2); cursor: pointer; }
+.setup-pair { margin-bottom: var(--s1); }
+.setup-loose { margin-top: var(--s3); padding-top: var(--s2); border-top: 1px solid var(--line); }
+.setup-loose ul { margin: 0 0 var(--s1); padding: 0; list-style: none; }
+.setup-loose li { line-height: 1.5; }
+.app .setup-loose button.link { text-align: left; }
