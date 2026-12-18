@@ -107,6 +107,39 @@ describe('deleting', () => {
     expect(doc.pipes.some((p) => p.a.partId === 'pump' || p.b.partId === 'pump')).toBe(false)
   })
 
+  it('takes a valve or check valve out of a pipe and closes the pipe up', () => {
+    const before = sampleDoc()
+    const doc = deletePart(before, 'c-bypass')
+    ok(doc)
+    expect(doc.parts.some((p) => p.id === 'c-bypass')).toBe(false)
+    expect(doc.pipes).toHaveLength(before.pipes.length - 1)
+    const joined = doc.pipes.find((p) => p.a.partId === 'v-bypass' && p.b.partId === 'j-house')!
+    expect(joined.a.portId).toBe('b')
+    // It runs where the two halves ran: along the top, then down to the house line.
+    expect(pipePath(doc, joined)).toEqual([{ x: 31, y: 14 }, { x: 46, y: 14 }, { x: 46, y: 4 }])
+    expect(joined.lengthM).toBeNull()
+    expect(looseEnds(doc)).toEqual([])
+  })
+
+  it('keeps a typed length when a pipe closes up', () => {
+    const base = sampleDoc()
+    const typed = { ...base, pipes: base.pipes.map((p) => (p.b.partId === 'c-mains' ? { ...p, lengthM: 10 } : p)) }
+    const doc = deletePart(typed, 'c-mains')
+    ok(doc)
+    const joined = doc.pipes.find((p) => p.a.partId === 'v-mains' && p.b.partId === 'j-in')!
+    // 10 m typed on one half, 2 squares drawn on the other.
+    expect(joined.lengthM).toBeCloseTo(10 + 2 * doc.gridM)
+  })
+
+  it('removes a valve with its pipes when it is not fitted in one pipe', () => {
+    const base = pipeDoc()
+    const withValve = { ...base, parts: [...base.parts, newPart('valve', 'v', 8, 12)] }
+    const doc = joinToPipe(withValve, ref('v', 'a'), base.pipes[0].id, { x: 8, y: 5 }, 'thin', rand).doc
+    const gone = deletePart(doc, 'v')
+    ok(gone)
+    expect(gone.pipes.some((p) => p.a.partId === 'v' || p.b.partId === 'v')).toBe(false)
+  })
+
   it('removes a junction that is left with no pipe', () => {
     const base = pipeDoc()
     const withTap = { ...base, parts: [...base.parts, newPart('tap', 'x', 14, 12)] }

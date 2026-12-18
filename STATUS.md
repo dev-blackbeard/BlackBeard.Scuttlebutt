@@ -3,7 +3,7 @@
 | Step (see [`PLAN.md`](PLAN.md)) | State |
 | --- | --- |
 | 0. Skeleton | Done: build, Worker, site password gate, database migration, deploy script, shared contracts, app shell with the two tabs as placeholders |
-| 1. Engine | Not started |
+| 1. Engine | Done: the solver, time stepping, findings and the timeline; agrees with EPANET to within 0.03% ([hand-over](docs/handover/engine.md)) |
 | 2. Projects | Done: the API, the projects page, and the project screen's loading, saving, undo and redo ([hand-over](docs/handover/projects.md)) |
 | 3. Setup tab | Done: the drawing, the parts panel, drag, join, junction, inline fit, settings, loose ends ([hand-over](docs/handover/setup.md)) |
 | 4. Test tab | Not started |
@@ -20,4 +20,4 @@
 
 ## Known gaps
 
-- Nothing is simulated yet: the engine and the Test tab are not in.
+- Nothing is simulated on screen yet: the engine is in, the Test tab is not.

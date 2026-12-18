@@ -3,7 +3,7 @@
 // to a person. Nothing here knows about the screen, so every result can be checked with parseDoc.
 import { CONFIG } from '../../shared/config'
 import { newPart, type GridPoint, type Part, type PartType, type Pipe, type PipeSize, type PipeSizeSpec, type PortRef, type ProjectDoc, type PropsByType, type Rotation } from '../../shared/model'
-import { PART_KINDS, drawnLengthM, pipePath, portPosition, portsOf } from '../../shared/parts'
+import { PART_KINDS, drawnLengthM, pipeLengthM, pipePath, portPosition, portsOf } from '../../shared/parts'
 
 /** A refused edit. The message says why, in words that can be shown as they are. */
 export class EditError extends Error {}
@@ -239,9 +239,37 @@ function dropOrphanJunctions(doc: ProjectDoc, candidates: Set<string>): ProjectD
   return gone.length ? { ...doc, parts: doc.parts.filter((p) => !gone.includes(p.id)) } : doc
 }
 
-/** Delete a part and every pipe on it. */
+/** A valve or check valve with one pipe on each side: the pipe it sits in, as its two halves. */
+function inlinePipes(doc: ProjectDoc, part: Part): [Pipe, Pipe] | null {
+  if (part.type !== 'valve' && part.type !== 'checkValve') return null
+  const ports = portsOf(part, doc.gridM)
+  const on = ports.map((port) => doc.pipes.filter((p) => (p.a.partId === part.id && p.a.portId === port.id) || (p.b.partId === part.id && p.b.portId === port.id)))
+  if (on.length !== 2 || on[0].length !== 1 || on[1].length !== 1 || on[0][0] === on[1][0]) return null
+  return [on[0][0], on[1][0]]
+}
+
+/** Delete a part. A valve or check valve fitted in a pipe is taken out and the pipe closes up;
+ *  anything else goes with every pipe on it. */
 export function deletePart(doc: ProjectDoc, id: string): ProjectDoc {
-  find(doc, id)
+  const part = find(doc, id)
+  const inline = inlinePipes(doc, part)
+  if (inline) {
+    const [first, second] = inline
+    // Each half as a path leading away from the part, so the joined pipe runs far end to far end.
+    const away = (pipe: Pipe) => {
+      const path = pipePath(doc, pipe)!
+      return pipe.a.partId === id ? path : [...path].reverse()
+    }
+    const farEnd = (pipe: Pipe) => (pipe.a.partId === id ? pipe.b : pipe.a)
+    const a = farEnd(first)
+    const b = farEnd(second)
+    if (!sameRef(a, b)) {
+      const path = tidyPath([...away(first).reverse(), ...away(second)])
+      const typed = first.lengthM !== null || second.lengthM !== null
+      const joined: Pipe = { id: first.id, a, b, size: first.size, via: path.slice(1, -1), lengthM: typed ? pipeLengthM(doc, first) + pipeLengthM(doc, second) : null }
+      return { ...doc, parts: doc.parts.filter((p) => p.id !== id), pipes: doc.pipes.filter((p) => p !== second).map((p) => (p === first ? joined : p)) }
+    }
+  }
   const touched = doc.pipes.filter((p) => p.a.partId === id || p.b.partId === id)
   const next = { ...doc, parts: doc.parts.filter((p) => p.id !== id), pipes: doc.pipes.filter((p) => !touched.includes(p)) }
   return dropOrphanJunctions(next, new Set(touched.flatMap((p) => [p.a.partId, p.b.partId])))

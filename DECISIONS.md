@@ -41,3 +41,11 @@ The inlet discharges into open air above the water, so nothing can siphon back t
 ## 10. The mains switched off is an outage, not a closed valve
 
 When the supply fails, the street pipe is not sealed: it is empty and at no pressure, and a house with a pump and no check valve will push its stored water back into it. That is the case a backup system has to survive, so "mains off" in the Test tab means exactly that. Closing the supply by hand is a Valve on the drawing.
+
+## 11. Deleting a valve or check valve closes the pipe up
+
+"Take the check valve out and see what happens" is the most useful experiment the app offers, so it is one action: delete a valve or check valve that sits in a pipe and the two halves become one pipe again. Anything else that is deleted takes its pipes with it, because there is no one obvious way to rejoin them.
+
+## 12. The sample has two check valves between the pump and the street
+
+The engine showed that with the bypass check valve in place, taking out the mains check valve alone lets nothing back into the street: the bypass one still holds. The sample keeps both, because a real installation has one at the meter and one on the bypass, and the lesson is worth seeing: the story for backflow takes both out.

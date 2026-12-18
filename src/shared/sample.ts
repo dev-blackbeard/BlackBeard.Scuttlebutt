@@ -16,8 +16,8 @@ export const SAMPLE_DESCRIPTION = [
   'Things to try in Test:',
   '1. Mains on: the tank fills and the house runs on the mains.',
   '2. Mains off, pump on: the house runs on the tank.',
-  '3. Take out the bypass check valve in Setup, then run on the pump: water goes round into the tank instead of the house.',
-  '4. Take out the mains check valve: the pump pushes water back into the street.',
+  '3. In Setup, delete the bypass check valve (the pipe closes up). Back in Test, mains off and pump on: the pump sends water round into its own tank.',
+  '4. Delete the mains check valve as well: now the pump pushes water back into the street.',
   '5. Open the garden tap to drain the tank.',
   '6. Open the transfer valve to fill the lower tank.',
 ].join('\n')

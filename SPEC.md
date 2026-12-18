@@ -32,7 +32,7 @@ Pass or fail checks on geyser and shower pressure come later (section 9). The pr
   - Click a connection point, then anywhere along an existing pipe: a junction is made there.
   - Drop a valve, check valve or stopper onto a pipe: it is fitted inline.
   - Check valves show their direction arrow; one click reverses it.
-  - Parts can be moved, turned, mirrored, renamed and deleted. Pipes follow the parts they join.
+  - Parts can be moved, turned, mirrored, renamed and deleted. Pipes follow the parts they join. Deleting a valve or check valve fitted in a pipe closes the pipe up; deleting anything else removes its pipes.
 - Right: the selected part's few settings, all with sensible defaults. Nothing needs typing for a working system.
 - **The drawing is a side-on view. Height on the screen is real height.** A tank drawn higher is higher; a lower tank is drawn lower; there is a ground line. Gravity needs no typed input. Pipe length is the drawn length at the grid scale (default: one square is 0.25 m), shown on each pipe, and can be typed over for a long run.
 - Loose ends are flagged, not blocked: a connection point with no pipe is treated as capped and marked.
@@ -100,7 +100,7 @@ Mains comes in through a stop valve and a check valve, then splits:
 
 The tank outlet feeds the pump through a valve; the pump delivers through a third check valve into the house line. The house line feeds the geyser (then a shower and a hot tap) and a cold kitchen tap. Below the tank outlet a garden tap drains the tank by gravity, and a valved line runs down to a second tank at a lower level, whose outlet ends in a stopper. Main runs are thick pipe; drops to taps are thin.
 
-Things to try: mains on (the tank fills, the house runs on the mains); mains off and pump on (the house runs on the tank); take out the bypass check valve and watch the pump send water round into its own tank; take out the mains check valve and watch the pump push water back into the street; drain to the garden; transfer to the lower tank.
+Things to try: mains on (the tank fills, the house runs on the mains); mains off and pump on (the house runs on the tank); take out the bypass check valve and watch the pump send water round into its own tank; take out the mains check valve as well and watch the pump push water back into the street (with only one of the two gone, the other still protects the street); drain to the garden; transfer to the lower tank.
 
 ## 7. Look
 
@@ -115,8 +115,8 @@ The main story passes in a real browser on the deployed site:
 1. Sign in with the site password. Open the sample.
 2. In Test: the mains is on, the tank is filling, a house tap runs.
 3. Turn the mains off: the tap stops. Turn the pump on: the tap runs again, and nothing goes back into the mains.
-4. In Setup, delete the mains check valve. In Test, with the mains off and the pump on, the backflow is called out.
-5. Undo. Open the garden tap: the tank drains. Open the transfer valve: the lower tank fills.
+4. In Setup, delete the bypass check valve. In Test, with the mains off and the pump on, the water going round into the tank is called out. Delete the mains check valve as well: now the water going back into the mains is called out.
+5. Undo both. Open the garden tap: the tank drains. Open the transfer valve: the lower tank fills.
 6. Scrub back to an earlier moment and continue from there.
 7. Create a blank project, build mains, valve and tap from the parts panel, and run it.
 
